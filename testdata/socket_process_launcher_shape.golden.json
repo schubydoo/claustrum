@@ -59,7 +59,7 @@
     "id": 6,
     "error": {
       "code": -32602,
-      "message": "invalid process.spawn: launcherCheck needs a launcher; launcherSuppliesCli needs a launcherCheck and an empty command; orManagedFolder can't be set with sha256 or ownerUid",
+      "message": "invalid process.spawn: envOnlyIfSent goes with a start of Claude Code alone, and not with pty or linkBound",
       "data": {
         "reason": "other"
       }

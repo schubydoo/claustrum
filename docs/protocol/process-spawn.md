@@ -22,8 +22,8 @@ An untagged rule on this page is measured against build `89cb6289`. The removal 
 | `disableShellAgentSocket` | no | `true` skips the SSH agent hand-off for this spawn. `null` counts as `false`. |
 | `launcher` | no | An array of strings that names a managed launcher. See [The managed launcher](#the-managed-launcher). Absent or `null` means no launcher. |
 | `launcherCheck` | no | With `launcher`, run [the file check](launcher-resolve.md#the-file-check-build-c9125eb8) on argv[0] (`c9125eb8`). |
-| `launcherSuppliesCli` | no | `true` with a `launcherCheck`: the launcher runs Claude Code itself (`c9125eb8`). See [A launcher check](#a-launcher-check-build-c9125eb8). `null` counts as absent for this member, `launcherCheck` and `envOnlyIfSent` (claustrum's own, not measured). |
-| `envOnlyIfSent` | no | A list of names, with `launcherSuppliesCli` (`c9125eb8`). Such names reach the child only from `env`, and an empty list counts as present (claustrum's own, not measured). |
+| `launcherSuppliesCli` | no | `true` with a `launcherCheck`: the launcher runs Claude Code itself (`c9125eb8`). See [A launcher check](#a-launcher-check-build-c9125eb8). `null` counts as absent for `envOnlyIfSent` (`13047a51`, measured on Linux, macOS and Windows), and for this member and `launcherCheck` (claustrum's own). |
+| `envOnlyIfSent` | no | A list of names for a start of Claude Code alone. See [The envOnlyIfSent member](#the-envonlyifsent-member-build-13047a51). |
 | `noLoginShell` | no | Accepted, and the spawn succeeds (`c9125eb8`, measured on Linux and Windows). It changes nothing, and a value of any type passes (claustrum's own, not measured). |
 | `unattendedSeconds` | no | A whole number of seconds (`87375cc7`). See [The unattendedSeconds member](#the-unattendedseconds-member-build-87375cc7). |
 | `hostCreds` | no | An object with an `env` object of strings (`13047a51`). See [The hostCreds member](#the-hostcreds-member-build-13047a51). |
@@ -107,6 +107,21 @@ These rules are not measured.
 - On Windows a child that exits by itself just before its reap can still get `"killedBy":"unattended"` and the left line. No signal leaves its handle or its job.
 
 A launcher spawn without `--no-session-persistence` gets the refusal above (measured on Linux, macOS and Windows). With that arg, on Linux also with a `launcherCheck` object, claustrum arms the end, and a macOS `launcherCheck` gets its refusal (claustrum's own, not measured). On Windows every launcher is refused.
+
+### The envOnlyIfSent member (build `13047a51`)
+
+A listed name reaches the child only from `env`, so a daemon value of it goes (measured on Linux). macOS measured only that drop, for a `launcher`.
+
+- A command named `ccd-cli` takes the list (measured on Linux). So does a `launcher`, with or without `launcherSuppliesCli` (measured on Linux, and on macOS with no `launcherSuppliesCli`).
+- Another command gets the `envOnlyIfSent` text of [Errors](#errors), with the reason `other` and a failed-start line (measured on Linux, macOS and Windows), also with a `pty` (measured on Linux) or `linkBound` object (measured on Linux, and on Windows for `ccd-cli.exe`).
+- On Windows `ccd-cli.exe` gets that text, and a `launcher` with a `launcherCheck` gets `-32004` (measured). No Windows row starts a child with a list.
+- An empty list counts as absent (measured on Linux, macOS and Windows).
+
+The test comes after the launcher shape and `pty` key tests (measured on Windows). A `launcher` spawn with `linkBound` and a list gets the `linkBound` text (measured on Linux). It comes after the `gitRead` combine test (measured on Linux and Windows) and before the `gitRead` args test (measured on Linux). Other places, such as after `Command is required` and the order against that `linkBound` test, are claustrum's own.
+
+#### claustrum's own rules of the list
+
+A command in a folder named `ccd-cli`, or on Windows `ccd-cli` with no extension, takes the list. A `ccd-cli` spawn with `linkBound`, and on Linux and macOS a `ccd-cli` or `launcher` spawn with a keyed `pty`, gets this text. `13047a51` refuses that `launcher` spawn with `launcherSuppliesCli` as a terminal through a launcher first (measured on Linux). A plain command with a keyed `pty`, `linkBound` and a list gets this text too. `13047a51` answers it with the `linkBound` text first (measured on Linux). Both come from the held terminal.
 
 ### The hostCreds member (build `13047a51`)
 
@@ -219,11 +234,12 @@ A failure is a JSON-RPC error. There is no `errorCode` member.
 |---|---|---|
 | `-32602` | `Invalid params` | No `params`, or a member that the method reads has the wrong type. A `launcher` that is not an array, or that holds an element that is not a string, gets it too. A `null` element becomes an empty argument. See [the rules for `params`](../PROTOCOL.md#params-presence-and-typing). |
 | `-32602` | `Process ID is required` | `id` is absent or empty. |
-| `-32602` | `invalid process.spawn: launcherCheck needs a launcher; launcherSuppliesCli needs a launcherCheck and an empty command; orManagedFolder can't be set with sha256 or ownerUid` | A `launcherCheck` with no `launcher`, a `launcherSuppliesCli` with a `command` or with no `launcherCheck`, or an `envOnlyIfSent` with no `launcherSuppliesCli` (`c9125eb8`). This test comes before `Command is required`. The text follows `13047a51`, measured on Windows for a `launcherCheck` with no `launcher`. For the `envOnlyIfSent` cases, which get this same text, and on Linux and macOS, it is claustrum's own, not measured. A spawn does not test `orManagedFolder`: it drops the member, so a `launcherCheck` with `orManagedFolder` and a `sha256` passes this test (claustrum's own, not measured). |
+| `-32602` | `invalid process.spawn: launcherCheck needs a launcher; launcherSuppliesCli needs a launcherCheck and an empty command; orManagedFolder can't be set with sha256 or ownerUid` | A `launcherCheck` with no `launcher`, or a `launcherSuppliesCli` with a `command` or with no `launcherCheck` (`c9125eb8`). This test comes before `Command is required`. The text follows `13047a51`, measured on Windows for a `launcherCheck` with no `launcher`, and on all three systems for a `launcherSuppliesCli` with `envOnlyIfSent`. Elsewhere it is claustrum's own. A spawn does not test `orManagedFolder`: it drops the member, so a `launcherCheck` with `orManagedFolder` and a `sha256` passes this test (claustrum's own, not measured). |
 | `-32602` | `Command is required` | `command` is absent or empty, with no `launcherSuppliesCli`. |
 | `-32004` | `the managed launcher cannot be used: <reason>` | The launcher checks refuse `launcher`. On Windows every `launcher` gets this, with the reason `a launcher cannot be applied on a Windows host`. A `launcherSuppliesCli` spawn gets `the launcher cannot be used: <reason>` (`c9125eb8`). |
 | `-32602` | `command must be an absolute path when a launcher is given` | A relative `command` with a `launcher`. |
 | `-32602` | `linkBound cannot be combined with pty or launcher` | With `launcher` (`683cc6a9`). It logs the failed-start line (`4c111e86`, measured on Linux and Windows, and `87375cc7`, measured on Windows). On macOS, and for `87375cc7` on Linux, the line is claustrum's own (not measured). |
+| `-32602` | `invalid process.spawn: envOnlyIfSent goes with a start of Claude Code alone, and not with pty or linkBound` | See [The envOnlyIfSent member](#the-envonlyifsent-member-build-13047a51). |
 | `-32602` | `this id is in use, or was a terminal's or a link-bound process's: take a fresh one` | A [spent](process-link-bound.md#the-spent-id) `id` (`683cc6a9`). |
 | `-32602` | `this id was asked after, or asked to be ended, while no process had it: take a fresh one` | A [given-up](#a-given-up-id) `id` (`4c111e86`). |
 

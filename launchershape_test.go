@@ -19,8 +19,12 @@ func launcherShapeReq(t *testing.T, n int, params map[string]any) string {
 // TestSocketLauncherShapeRefusals pins the shape test of the launcher members of
 // c9125eb8 (measured on Linux, macOS and Windows): the combined text with the reason
 // other, in the words of 13047a51 (measured on Windows for a launcherCheck with no
-// launcher only, claustrum's own for the other cases and systems), before "Command is required", and Invalid params for a member of the wrong
-// type. None of these starts a child or tests a file, so the frames hold on every OS.
+// launcher, and on Linux, macOS and Windows for a launcherSuppliesCli spawn with an
+// envOnlyIfSent list; claustrum's own for the other cases), before "Command is required", and Invalid params for a member of the wrong
+// type. An envOnlyIfSent list with a plain command gets the envOnlyIfSent text of
+// 13047a51 (measured on Linux, macOS and Windows), and with a supplies spawn with no
+// launcherCheck the shape text (measured on Linux and macOS, and on Windows with a command).
+// None of these starts a child or tests a file, so the frames hold on every OS.
 // Each shape refusal logs its failed-start line (measured on Linux).
 func TestSocketLauncherShapeRefusals(t *testing.T) {
 	logs := captureLogBuf(t)
@@ -28,6 +32,7 @@ func TestSocketLauncherShapeRefusals(t *testing.T) {
 	cl := dial(t, sock)
 	const shape = `{"code":-32602,"message":"invalid process.spawn: launcherCheck needs a launcher; launcherSuppliesCli needs a launcherCheck and an empty command; orManagedFolder can't be set with sha256 or ownerUid","data":{"reason":"other"}}`
 	const invalid = `{"code":-32602,"message":"Invalid params"}`
+	const envOnly = `{"code":-32602,"message":"invalid process.spawn: envOnlyIfSent goes with a start of Claude Code alone, and not with pty or linkBound","data":{"reason":"other"}}`
 	cmd, L := "/opt/x/cli", "/opt/x/launcher.sh"
 	digest := map[string]any{"sha256": []string{strings.Repeat("0", 64)}}
 	cases := []struct {
@@ -40,8 +45,8 @@ func TestSocketLauncherShapeRefusals(t *testing.T) {
 		{"supplies with command", map[string]any{"command": cmd, "launcher": []string{L}, "launcherSuppliesCli": true, "launcherCheck": map[string]any{}}, shape},
 		{"supplies no check", map[string]any{"command": "", "launcher": []string{L}, "launcherSuppliesCli": true}, shape},
 		{"supplies no launcher", map[string]any{"command": "", "launcherSuppliesCli": true, "launcherCheck": map[string]any{}}, shape},
-		{"envOnlyIfSent alone", map[string]any{"command": cmd, "envOnlyIfSent": []string{"FOO"}}, shape},
-		{"envOnlyIfSent no supplies", map[string]any{"command": cmd, "launcher": []string{L}, "launcherCheck": digest, "envOnlyIfSent": []string{"FOO"}}, shape},
+		{"envOnlyIfSent alone", map[string]any{"command": cmd, "envOnlyIfSent": []string{"FOO"}}, envOnly},
+		{"envOnlyIfSent supplies no check", map[string]any{"command": "", "launcher": []string{L}, "launcherSuppliesCli": true, "envOnlyIfSent": []string{"FOO"}}, shape},
 		{"all three, no launcher", map[string]any{"command": "", "launcherSuppliesCli": true, "launcherCheck": digest, "envOnlyIfSent": []string{"FOO"}}, shape},
 		{"envOnlyIfSent true", map[string]any{"command": "", "launcher": []string{L}, "launcherSuppliesCli": true, "launcherCheck": digest, "envOnlyIfSent": true}, invalid},
 		{"envOnlyIfSent string", map[string]any{"command": "", "launcher": []string{L}, "launcherSuppliesCli": true, "launcherCheck": digest, "envOnlyIfSent": "FOO"}, invalid},

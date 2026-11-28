@@ -77,6 +77,7 @@
         "launcher.managed",
         "launcher.non_string_refused",
         "launcher.supplies_cli",
+        "process.spawn.env_only_if_sent",
         "server.peer_check",
         "server.peer_check.out_of_resources",
         "server.peer_check.absence_shown",
