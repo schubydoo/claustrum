@@ -113,7 +113,7 @@ A launcher spawn without `--no-session-persistence` gets the refusal above (meas
 A listed name reaches the child only from `env`, so a daemon value of it goes (measured on Linux). macOS measured only that drop, for a `launcher`.
 
 - A command named `ccd-cli` takes the list (measured on Linux). So does a `launcher`, with or without `launcherSuppliesCli` (measured on Linux, and on macOS with no `launcherSuppliesCli`).
-- Another command gets the `envOnlyIfSent` text of [Errors](#errors), with the reason `other` and a failed-start line (measured on Linux, macOS and Windows), also with a `pty` (measured on Linux) or `linkBound` object (measured on Linux and Windows).
+- Another command gets the `envOnlyIfSent` text of [Errors](#errors), with the reason `other` and a failed-start line (measured on Linux, macOS and Windows), also with a `pty` (measured on Linux) or `linkBound` object (measured on Linux, and on Windows for `ccd-cli.exe`).
 - On Windows `ccd-cli.exe` gets that text, and a `launcher` with a `launcherCheck` gets `-32004` (measured). No Windows row starts a child with a list.
 - An empty list counts as absent (measured on Linux, macOS and Windows).
 

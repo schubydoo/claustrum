@@ -19,10 +19,11 @@ func launcherShapeReq(t *testing.T, n int, params map[string]any) string {
 // TestSocketLauncherShapeRefusals pins the shape test of the launcher members of
 // c9125eb8 (measured on Linux, macOS and Windows): the combined text with the reason
 // other, in the words of 13047a51 (measured on Windows for a launcherCheck with no
-// launcher only, claustrum's own for the other cases and systems), before "Command is required", and Invalid params for a member of the wrong
+// launcher, and on Linux, macOS and Windows for a launcherSuppliesCli spawn with an
+// envOnlyIfSent list; claustrum's own for the other cases), before "Command is required", and Invalid params for a member of the wrong
 // type. An envOnlyIfSent list with a plain command gets the envOnlyIfSent text of
 // 13047a51 (measured on Linux, macOS and Windows), and with a supplies spawn with no
-// launcherCheck the shape text (measured on Linux and macOS).
+// launcherCheck the shape text (measured on Linux and macOS, and on Windows with a command).
 // None of these starts a child or tests a file, so the frames hold on every OS.
 // Each shape refusal logs its failed-start line (measured on Linux).
 func TestSocketLauncherShapeRefusals(t *testing.T) {
