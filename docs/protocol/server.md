@@ -65,7 +65,7 @@ Measured on Linux: a start reads `retired.json` in the socket folder once, also 
 - A hard link and mode 0400 are read. A file of 65536 bytes is read, and one of 65537 is not.
 - Garbage, an empty file and an object with no `ended` show none either.
 
-Claustrum's own, not measured: the place after `peerCheckBy`, the order of the file and the last 8 by place. With no good item the member is absent. A negative `at` and a longer id drop an item. A member of another type drops its item. The open adds `O_NOFOLLOW`, and the open file gets a kind test. macOS and Windows read no file.
+Claustrum's own, not measured: the place after `peerCheckBy`, the order of the file and the last 8 by place. With no good item the member is absent. A negative `at` and a longer id drop an item. A member of another type drops its item. The open adds `O_NOFOLLOW`, and the open file gets a kind test. macOS and Windows read no file. The read beside a socket of any path and the exact match of keys are claustrum's own too.
 
 ### Features
 
