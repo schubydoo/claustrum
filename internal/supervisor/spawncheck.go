@@ -40,7 +40,7 @@ func (e *SpawnRefusal) Error() string { return e.Msg }
 // of a process.spawn with a launcher (c9125eb8). The shape test of package main ran
 // before. Check is nil with no launcherCheck. Supplies is a launcherSuppliesCli spawn:
 // the launcher gets the args with no command. EnvOnlyIfSent are the names that the
-// child gets only from the env of the request (claustrum's own, not measured).
+// child gets only from the env of the request (dropUnsentEnv).
 type LauncherOpts struct {
 	Check         *install.LauncherCheck
 	Supplies      bool
@@ -148,8 +148,9 @@ func ManagedLauncherStartError(a0 string, err error) error {
 
 // dropUnsentEnv removes each name of names from env unless the env param of the
 // request sets it. So the child gets such a name only from the request, not from the
-// daemon or the SSH agent hand-off (claustrum's own, not measured: a row shows only
-// the shape of envOnlyIfSent and one success).
+// daemon (87375cc7 and 13047a51, measured on Linux, and 13047a51 on macOS for a
+// launcher). The drop of a value of the SSH agent hand-off is claustrum's own, not
+// measured.
 func dropUnsentEnv(env []string, names []string, sent map[string]string) []string {
 	for _, n := range names {
 		if _, ok := sent[n]; !ok {

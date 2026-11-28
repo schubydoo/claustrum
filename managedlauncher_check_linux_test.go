@@ -84,13 +84,14 @@ func TestSpawnSuppliesLauncher(t *testing.T) {
 	}
 }
 
-// TestSpawnEnvOnlyIfSent pins claustrum's own, not measured, rule: a name of
-// envOnlyIfSent reaches the child only from the env of the request. The measured part
-// is the success of a list (c9125eb8, Linux).
+// TestSpawnEnvOnlyIfSent pins that a name of envOnlyIfSent reaches the child only
+// from the env of the request, for a supplies spawn (87375cc7 and 13047a51, measured
+// on Linux) and for a checked launcher with launcherSuppliesCli false (13047a51,
+// measured on Linux).
 func TestSpawnEnvOnlyIfSent(t *testing.T) {
 	fakeFacts(t, nil)
 	t.Setenv("ONLY_SENT_PROBE", "daemon")
-	wrap, _ := wrapLauncherFixture(t)
+	wrap, exe := wrapLauncherFixture(t)
 	_, sock := newRunningServer(t)
 	cl := dial(t, sock)
 	check := map[string]any{}
@@ -103,6 +104,13 @@ func TestSpawnEnvOnlyIfSent(t *testing.T) {
 	cl.call(launchedSpawnReq(t, map[string]any{"id": "e2", "command": "", "args": []string{"ONLY_SENT_PROBE"}, "launcher": []string{wrap}, "launcherSuppliesCli": true, "launcherCheck": check, "envOnlyIfSent": []string{"ONLY_SENT_PROBE"}, "env": env}))
 	if got := streamBytes(t, cl.waitExit("e2"), "stdout"); got != "ONLY_SENT_PROBE set sent\n" {
 		t.Errorf("sent: %q, want the sent value", got)
+	}
+	wrapEnv := map[string]string{"CLAUSTRUM_TEST_HELPER": "wrap", "CLAUSTRUM_TEST_WRAP_NEXT": "lookupenv"}
+	if got := string(cl.call(launchedSpawnReq(t, map[string]any{"id": "e3", "command": exe, "args": []string{"ONLY_SENT_PROBE"}, "launcher": []string{wrap}, "launcherSuppliesCli": false, "launcherCheck": check, "envOnlyIfSent": []string{"ONLY_SENT_PROBE"}, "env": wrapEnv}))); got != `{"jsonrpc":"2.0","id":1,"result":{"success":true}}` {
+		t.Fatalf("checked launcher, supplies false: reply = %s", got)
+	}
+	if got := streamBytes(t, cl.waitExit("e3"), "stdout"); got != "ONLY_SENT_PROBE absent\n" {
+		t.Errorf("checked launcher, not sent: %q, want the name absent", got)
 	}
 }
 

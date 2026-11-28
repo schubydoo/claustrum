@@ -90,8 +90,9 @@ type spawnParams struct {
 	GitRead bool `json:"gitRead"`
 	// LauncherCheck, LauncherSuppliesCli and EnvOnlyIfSent are the launcher members
 	// of c9125eb8 (launcherShapeRefusal, supervisor.LauncherOpts). A member of
-	// another JSON type gets Invalid params (measured on Linux and Windows). null
-	// counts as absent (claustrum's own, not measured). noLoginShell is accepted
+	// another JSON type gets Invalid params (measured on Linux and Windows). A null
+	// envOnlyIfSent counts as absent (13047a51, measured on Linux, macOS and Windows).
+	// null for the other two is claustrum's own, not measured. noLoginShell is accepted
 	// and changes nothing here (measured on Linux and Windows: the spawn succeeds).
 	LauncherCheck       *install.LauncherCheck `json:"launcherCheck"`
 	LauncherSuppliesCli bool                   `json:"launcherSuppliesCli"`
@@ -167,26 +168,53 @@ func sessionOffTypeRefused(v json.RawMessage) bool {
 
 // launcherShapeText is the refusal of a launcher member that lacks the member it
 // needs (c9125eb8, measured on Linux, macOS and Windows). 13047a51 ends it with the
-// orManagedFolder sentence in place of the envOnlyIfSent one (measured on Windows).
-// That text on Linux and macOS is claustrum's own, not measured. The tests behind it
+// orManagedFolder sentence in place of the envOnlyIfSent one (measured on Windows, and
+// on Linux and macOS for a launcherSuppliesCli with an envOnlyIfSent list). That text in
+// the other cases on Linux and macOS is claustrum's own, not measured. The tests behind it
 // are those of c9125eb8 (claustrum's own for 13047a51, not measured).
 const launcherShapeText = "invalid process.spawn: launcherCheck needs a launcher; launcherSuppliesCli needs a launcherCheck and an empty command; orManagedFolder can't be set with sha256 or ownerUid"
 
 // launcherShapeRefusal is the refusal of the launcher members, or nil. Measured: a
-// launcherCheck with no launcher ({} too), a launcherSuppliesCli with a command or
-// with no launcherCheck, and an envOnlyIfSent list with no launcherSuppliesCli. The
-// test comes before the command test, so a supplies spawn with command "" and no
-// launcherCheck gets this text, not "Command is required" (measured on Linux and
-// Windows). An empty envOnlyIfSent list counts as present (claustrum's own, not
-// measured). The refusal logs its failed-start line (measured on Linux).
+// launcherCheck with no launcher ({} too), and a launcherSuppliesCli with a command or
+// with no launcherCheck. The test comes before the command test, so a supplies spawn
+// with command "" and no launcherCheck gets this text, not "Command is required"
+// (measured on Linux and Windows). 13047a51 gives it with an envOnlyIfSent list
+// too, for a launcherSuppliesCli with a command or with no launcherCheck (measured on
+// Linux, macOS and Windows). The refusal logs its
+// failed-start line (measured on Linux).
 func launcherShapeRefusal(req *request, p *spawnParams) *rpc.Response {
 	if (p.LauncherCheck != nil && p.Launcher == nil) ||
-		(p.LauncherSuppliesCli && (p.LauncherCheck == nil || p.Command != "")) ||
-		(p.EnvOnlyIfSent != nil && !p.LauncherSuppliesCli) {
+		(p.LauncherSuppliesCli && (p.LauncherCheck == nil || p.Command != "")) {
 		logging.Errorf("[process.Manager] Failed to start process %s: %s", supervisor.LogID(p.ID), launcherShapeText)
 		return rpc.Ptr(rpc.ErrResultData(req.ID, rpc.CodeInvalidParam, launcherShapeText, supervisor.SpawnReason{Reason: "other"}))
 	}
 	return nil
+}
+
+// claudeAloneText is the refusal of an envOnlyIfSent list for a spawn that is not a
+// start of Claude Code alone (13047a51, measured on Linux, macOS and Windows).
+const claudeAloneText = "invalid process.spawn: envOnlyIfSent goes with a start of Claude Code alone, and not with pty or linkBound"
+
+// claudeAloneRefusal is the refusal of a non-empty envOnlyIfSent list, or nil. 13047a51
+// takes the list for a command named ccd-cli and for a launcher, with
+// launcherSuppliesCli or without it (measured on Linux, and on macOS for a launcher
+// with no launcherSuppliesCli). It refuses a plain command with a failed-start line
+// (measured on Linux, macOS and Windows), also with a pty object (measured on Linux)
+// or a linkBound object (measured on Linux, and on Windows for ccd-cli.exe). On Windows a command named
+// ccd-cli.exe gets this refusal (measured). A command in a folder named ccd-cli, and
+// on Windows one named ccd-cli with no extension, pass. A ccd-cli spawn with a
+// linkBound object, and on Linux and macOS a ccd-cli or launcher spawn with a keyed
+// pty, get this refusal (claustrum's own). An empty list counts as absent (measured on Linux,
+// macOS and Windows).
+func claudeAloneRefusal(req *request, p *spawnParams) *rpc.Response {
+	if p.EnvOnlyIfSent == nil || len(*p.EnvOnlyIfSent) == 0 {
+		return nil
+	}
+	if cliPathShape(p.Command, p.Launcher != nil) && !ptyObject(p.Pty) && p.LinkBound == nil {
+		return nil
+	}
+	logging.Errorf("[process.Manager] Failed to start process %s: %s", supervisor.LogID(p.ID), claudeAloneText)
+	return rpc.Ptr(rpc.ErrResultData(req.ID, rpc.CodeInvalidParam, claudeAloneText, supervisor.SpawnReason{Reason: "other"}))
 }
 
 // gitReadCombineText is the refusal of a gitRead spawn with another command than
@@ -404,6 +432,11 @@ func (s *server) processSpawn(c *conn.Conn, req *request) rpc.Response {
 		if bad := gitReadRefusal(req, &p); bad != nil {
 			return *bad
 		}
+		// The combine test comes first (13047a51, measured on Linux and Windows), and
+		// the shape test of the args after this one (measured on Linux).
+		if bad := claudeAloneRefusal(req, &p); bad != nil {
+			return *bad
+		}
 		mp, err = s.procs.SpawnGitRead(c, p.ID, p.Args, p.Cwd, gitReadShape(p.Args), s.gitReadStep(p.Cwd, p.Args))
 	} else {
 		// A spawn of a Claude Code shape is refused while the host settings file cannot
@@ -418,6 +451,14 @@ func (s *server) processSpawn(c *conn.Conn, req *request) rpc.Response {
 		// tests is claustrum's own, not measured. On Linux and macOS a pty object with
 		// a valid key gives a plain spawn with no terminal (claustrum's own: it has none).
 		if bad := ptyKeyRefusal(req, p.Pty); bad != nil {
+			return *bad
+		}
+		// The envOnlyIfSent test comes after the launcher shape and pty key tests
+		// (13047a51, measured on Windows). A launcher spawn with linkBound and a list
+		// gets the linkBound text (measured on Linux). The order of those two tests,
+		// and the place against the command test and the other tests, are claustrum's
+		// own, not measured.
+		if bad := claudeAloneRefusal(req, &p); bad != nil {
 			return *bad
 		}
 		// The session folders of a Claude Code spawn get their records in the spawn,
@@ -435,6 +476,9 @@ func (s *server) processSpawn(c *conn.Conn, req *request) rpc.Response {
 		} else {
 			ask := spawnTempRootAsk(&p)
 			ask.HostCreds = hostEnv
+			if p.EnvOnlyIfSent != nil {
+				ask.OnlySentNames = *p.EnvOnlyIfSent
+			}
 			mp, err = s.procs.SpawnWithTempRoot(c, p.ID, p.Command, p.Args, p.Cwd, p.Env, p.DisableShellAgentSocket, p.Launcher, linkTTL, ask, folders, unheld)
 		}
 	}

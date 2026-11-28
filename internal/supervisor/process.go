@@ -984,6 +984,10 @@ func (m *Manager) spawnVia(c *conn.Conn, id, command string, args []string, cwd 
 type TempRootAsk struct {
 	Folder, End, Pty bool
 	HostCreds        map[string]string
+	// OnlySentNames are the names that reach the child only from the env of the
+	// request, as in LauncherOpts (13047a51, measured on Linux). macOS measured only the
+	// drop of a daemon value for a launcher.
+	OnlySentNames []string
 }
 
 // SpawnWithTempRoot is spawnVia with the cliTempRoot params of process.spawn. When
@@ -1162,6 +1166,7 @@ func (m *Manager) spawnWith(c *conn.Conn, id, command string, args []string, cwd
 	if lo != nil {
 		cmd.Env = dropUnsentEnv(cmd.Env, lo.EnvOnlyIfSent, env)
 	}
+	cmd.Env = dropUnsentEnv(cmd.Env, tempRoot.OnlySentNames, env)
 	// A bare command name that PATH found in a session folder (sessionfolders.go).
 	if launcher == nil {
 		bareCommandStart(cmd, command, env)
