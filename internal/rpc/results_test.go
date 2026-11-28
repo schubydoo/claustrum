@@ -24,6 +24,12 @@ func TestResultMarshalingIsByteExact(t *testing.T) {
 		// peerCheck follows features, and a zero value stays.
 		{"capabilities zero peerCheck", CapabilitiesReply{Version: "v1", Methods: []string{"server.ping"}, Features: []string{}},
 			`{"version":"v1","methods":["server.ping"],"features":[],"peerCheck":""}`},
+		// 13047a51 (measured on Linux): endedInstances comes last, after
+		// unattendedLimitMinutes, and its items are instanceId, reason, limitMinutes, at.
+		{"capabilities endedInstances", CapabilitiesReply{Version: "v1", Methods: []string{"server.ping"}, Features: []string{}, PeerCheck: "off", Limit: 15, Past: []PastInstance{{ID: "00000000000000000000000000000001", Reason: "unattended_limit", Minutes: 15, At: 1000001}}},
+			`{"version":"v1","methods":["server.ping"],"features":[],"peerCheck":"off","unattendedLimitMinutes":15,"endedInstances":[{"instanceId":"00000000000000000000000000000001","reason":"unattended_limit","limitMinutes":15,"at":1000001}]}`},
+		{"capabilities no endedInstances", CapabilitiesReply{Version: "v1", Methods: []string{"server.ping"}, Features: []string{}, PeerCheck: "off", Past: []PastInstance{}},
+			`{"version":"v1","methods":["server.ping"],"features":[],"peerCheck":"off"}`},
 
 		{"stat zero", StatReply{}, `{"exists":false,"isDir":false,"size":0,"mode":""}`},
 		{"stat full", StatReply{Exists: true, IsDir: true, Size: 42, Mode: "drwxr-xr-x"},
