@@ -4138,9 +4138,10 @@ func (req *gitCall) movedBranchGate(p *gitParams, repo string) bool {
 }
 
 // removeGoneAfterMove answers a gone leaf whose baseRepo moved to a second repository
-// after the locate. 87375cc7 answers success there and deletes only the ref of the same
+// right after rev-parse --absolute-git-dir, a move that the first move test sees. 87375cc7 answers success there and deletes only the ref of the same
 // name in the second repository. The entry of each repository, the leaf and the
-// sentinel of the second stay (measured on Windows). A state that no row covers keeps
+// sentinel of the second stay (measured on Windows). A later move is a race (see the
+// end of removeGoneWorktree). A state that no row covers keeps
 // everything: no pinned git directory, a locked entry of the leaf in either
 // repository, a second repository with no main git directory, or a gate that refuses
 // (claustrum's own, not measured).
@@ -4479,11 +4480,19 @@ func removeGoneWorktree(req *gitCall, p *gitParams, repo, path string) rpc.Respo
 			}
 		}
 	}
-	// A move after the test above reaches no branch of the second repository.
+	// The hold of the git directory ends after the entry step. Its path and identity
+	// stay for the test below. With the hold open, a rename of a folder above baseRepo
+	// failed on Windows through the branch step. claustrum's Windows test shows that the
+	// hold blocked it (measured). On 13047a51 and 87375cc7 the rename lands before the
+	// reply (measured on Windows). Most runs then keep the ref of the same name in the
+	// second repository, and some delete it, also with a lock on its worktree there
+	// (13047a51, 87375cc7 and claustrum, measured on Windows).
+	held := req.removeHold != nil
+	req.closeRemoveHold()
 	if createStepHook != nil {
 		createStepHook("remove branch step")
 	}
-	if req.movedSincePin(repo) || (req.removeHold != nil && req.holdLeftItsPath()) || req.dotGitBecameLink(repo, bool(p.ShadowDirOff)) {
+	if req.movedSincePin(repo) || (held && req.holdLeftItsPath()) || req.dotGitBecameLink(repo, bool(p.ShadowDirOff)) {
 		return keptAll()
 	}
 	// The branch step runs on this path too (measured). Without a repository its
