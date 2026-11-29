@@ -87,7 +87,7 @@ func TestRepoOfAnotherAccountOwnFolder(t *testing.T) {
 
 // A folder owned by SYSTEM counts as another account's (87375cc7 and 13047a51, owner
 // SYSTEM, measured on Windows). One owned by the Administrators group does not while the
-// elevated token is a member (claustrum's own, not measured). icacls sets each owner,
+// elevated token is a member (87375cc7 and 13047a51 pass it, measured on Windows). icacls sets each owner,
 // which needs an elevated token. Mutations: answer false in repoOfAnotherAccount, or drop
 // its Administrators test.
 func TestRepoOfAnotherAccountOwners(t *testing.T) {

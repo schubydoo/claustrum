@@ -1306,6 +1306,12 @@ func gitWorktreeCreate(req *gitCall) rpc.Response {
 // hold is the hold of the create lock: the add takes it, and each rollback
 // takes it again (withWorktreeCreateLock).
 func gitWorktreeCreateLocked(req *gitCall, p *gitParams, repo string, arrival time.Time, hold *createHold) rpc.Response {
+	// On Windows a daemon token with Administrators for deny only refuses the
+	// baseRepo first, with no git call (87375cc7 and 13047a51, measured on Windows,
+	// deniedTokenRefusal).
+	if msg := deniedTokenRefusal(repo); msg != "" {
+		return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: msg, ErrorCode: "worktree_add_failed"})
+	}
 	// On Windows a baseRepo through a link to a network or device path is refused
 	// first, with no git call, and the text is the error of a failed add (measured
 	// on Windows, networkLinkRefusal). No folder and no branch is made (measured on
