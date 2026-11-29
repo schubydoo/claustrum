@@ -49,7 +49,7 @@ func TestNewHostCleaner(t *testing.T) {
 	root, _, _ := fakeProc(t)
 	hcFakeSelf(t, root, "/opt/claude/srv/abc123/server", "4242")
 
-	c, err := newHostCleaner("/opt/claude/run/c1/rpc.sock")
+	c, err := newHostCleaner("/opt/claude/run/c1/rpc.sock", "")
 	if err != nil {
 		t.Fatalf("newHostCleaner: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestNewHostCleaner(t *testing.T) {
 
 	// A socket that is not run-dir shaped, and an executable that is not a deployed daemon,
 	// are both refusals rather than cleaners with no containment.
-	if _, err := newHostCleaner("/tmp/loose/rpc.sock"); err == nil {
+	if _, err := newHostCleaner("/tmp/loose/rpc.sock", ""); err == nil {
 		t.Error("a socket outside a run dir produced a cleaner")
 	}
 }
@@ -130,16 +130,16 @@ func TestStartHostCleaner(t *testing.T) {
 	// behaviour: deriveRoots cleans "" to ".", whose basename is never rpc.sock, so removing
 	// the guard still refuses — just one hcSelfExe read later. The assertion is the contract,
 	// not a mutant oracle.
-	startHostCleaner("")
+	startHostCleaner("", "")
 	if chtimes.Load() != 0 || dials.Load() != 0 {
 		t.Errorf("an empty socket started the loops (chtimes=%d dials=%d)", chtimes.Load(), dials.Load())
 	}
-	startHostCleaner("/tmp/loose/rpc.sock")
+	startHostCleaner("/tmp/loose/rpc.sock", "")
 	if chtimes.Load() != 0 || dials.Load() != 0 {
 		t.Errorf("a socket outside a run dir started the loops (chtimes=%d dials=%d)", chtimes.Load(), dials.Load())
 	}
 
-	startHostCleaner("/opt/claude/run/c1/rpc.sock")
+	startHostCleaner("/opt/claude/run/c1/rpc.sock", "")
 	for i := 0; i < 2; i++ {
 		select {
 		case <-parked:

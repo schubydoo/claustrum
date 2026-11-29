@@ -370,6 +370,11 @@ var hcLockUnreadState = hcLockUnknown
 // that its deadline ended. It is a var so a test can stage the answer.
 var hcDaemonFilesUnread = func(int) (unread, ended bool) { return false, false }
 
+// hcPlaceRoots says that an accepted CLAUDE_SSH_RUN_FROM place gives an extra root
+// (deriveRoots, 13047a51, measured on Linux). It is a var only so a test can stage the
+// darwin answer.
+var hcPlaceRoots = true
+
 // hcStoppedIsUninspected says that a stopped daemon is not retired. With a daemon in state
 // T, `5fd08069` logs the two "left alone" and "not inspectable" lines and sends no signal
 // (`5fd08069`, measured on Linux). State t takes the same arm (not measured).

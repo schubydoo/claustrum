@@ -116,7 +116,8 @@ Noun. This term has two uses:
 - On Linux and macOS an orphan is a child process group whose daemon is gone.
   See [Passes, orphans and stale run dirs](DAEMON.md#passes-orphans-and-stale-run-dirs).
 - An orphaned, or stranded, daemon is one whose socket path no longer leads to
-  it. See [Orphan-exit self-probe](DAEMON.md#orphan-exit-self-probe).
+  it. See [Orphan-exit self-probe](DAEMON.md#orphan-exit-self-probe) and
+  [Signals of the cleaner](DAEMON.md#signals-of-the-cleaner).
 
 ## parity
 

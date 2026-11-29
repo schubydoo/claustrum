@@ -121,7 +121,8 @@ flowchart TD
   and every live-process read sit behind package-var seams, so tests exercise the decision and end no real process. See
   [Child records and the reap](DAEMON.md#child-records-and-the-reap-linux-and-macos).
 - **Host cleaner.** `internal/hostsweep/hostclean.go` holds the shared decision layer, and
-  `hostclean_linux.go` / `hostclean_darwin.go` hold the OS reads. Windows links no
+  `hostclean_linux.go` / `hostclean_darwin.go` hold the OS reads. `hostclean_stranded_linux.go`
+  holds the stranded step of Linux. Windows links no
   cleaner. Its rules and log lines are in
   [Host cleaner](DAEMON.md#host-cleaner-off-wire-linux-and-macos).
 

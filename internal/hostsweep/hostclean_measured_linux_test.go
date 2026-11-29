@@ -255,6 +255,14 @@ func holdWith(fn func(pid int, sig syscall.Signal) error) func(int) (func(syscal
 	}
 }
 
+// holdByFDWith makes a hold for the hcHoldStranded seam out of a plain signal function.
+// The hold itself does nothing, and its send calls fn with the pid.
+func holdByFDWith(fn func(pid int, sig syscall.Signal) error) func(int) (func(syscall.Signal) error, func(), error) {
+	return func(pid int) (func(syscall.Signal) error, func(), error) {
+		return func(sig syscall.Signal) error { return fn(pid, sig) }, func() {}, nil
+	}
+}
+
 // hcSignalDaemon runs the real hold in one step: take it, send sig through it, release it.
 func hcSignalDaemon(pid int, sig syscall.Signal) error {
 	send, release := hcHoldDaemon(pid)
@@ -455,7 +463,7 @@ func TestHostCleaningOffLines(t *testing.T) {
 	}
 	for _, tc := range cases {
 		buf := captureLogBuf(t)
-		startHostCleaner(tc.socket)
+		startHostCleaner(tc.socket, "")
 		// Another test can leave a goroutine that logs into this buffer. Count the cleaner
 		// lines only.
 		if got := buf.String(); !strings.Contains(got, tc.want+"\n") || strings.Count(got, "[daemon] host cleaning off") != 1 {
@@ -533,7 +541,7 @@ func TestHostCleaningStartRows(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			proot, _, _ := fakeProc(t)
 			hcFakeSelf(t, proot, tc.exe, "4242")
-			c, err := newHostCleaner(tc.socket)
+			c, err := newHostCleaner(tc.socket, "")
 			if tc.off != "" {
 				if err == nil {
 					t.Fatalf("the cleaner is on with roots %v, want it off: %s", c.roots.roots, tc.off)
@@ -625,7 +633,7 @@ func TestHostCleaningSymlinkRows(t *testing.T) {
 				t.Cleanup(func() { hcEvalSymlinks = oldEval })
 				hcEvalSymlinks = func(string) (string, error) { return "", os.ErrNotExist }
 			}
-			c, err := newHostCleaner(tc.socket)
+			c, err := newHostCleaner(tc.socket, "")
 			if tc.wantRoots == nil {
 				if err == nil {
 					t.Fatalf("the cleaner is on with roots %v, want it off: %s", c.roots.roots, tc.wantOff)
@@ -675,7 +683,7 @@ func TestTwoSpellingRootListTouchesEachRunDirOnce(t *testing.T) {
 		return root.RemoveAll(name)
 	}
 
-	c, err := newHostCleaner(filepath.Join(Rl, "run", "k1", "rpc.sock"))
+	c, err := newHostCleaner(filepath.Join(Rl, "run", "k1", "rpc.sock"), "")
 	if err != nil {
 		t.Fatalf("newHostCleaner: %v", err)
 	}

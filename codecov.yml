@@ -582,6 +582,7 @@ component_management:
         - internal/hostsweep/hostsweep.go
         - internal/hostsweep/hostclean.go
         - internal/hostsweep/hostclean_linux.go
+        - internal/hostsweep/hostclean_stranded_linux.go
         - internal/hostsweep/hostclean_darwin.go
         - internal/hostsweep/hostclean_other.go
         - internal/hostsweep/names_unix.go

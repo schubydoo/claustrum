@@ -460,13 +460,16 @@ the linked pages.
   and a run that writes to stderr and exits 1, are parity with `89cb6289`
   (measured on macOS). See [The `lsof` reads](DAEMON.md#the-lsof-reads-macos).
 
+### Daemon items
+
 Unless an item names another build, the daemon items below are measured against
 `89cb6289`.
 
-- On Linux and macOS a stranded daemon and its children get no signal from the host cleaner, as on `f6010b97` and
-  `89cb6289`. The
-  daemon ends by itself. See
+- On Linux the host cleaner ends a stranded daemon that holds no `daemon.lock` and its group
+  members, as on `87375cc7` and `13047a51`. On macOS it sends none. See
   [Signals of the cleaner](DAEMON.md#signals-of-the-cleaner).
+- On Linux an accepted `CLAUDE_SSH_RUN_FROM` place adds a root of the host cleaner, as on `13047a51`.
+  `87375cc7` turns the cleaner off there. See [When the cleaner runs](DAEMON.md#when-the-cleaner-runs).
 - The host cleaner ends a stamped orphan that runs no CLI and whose stamp names a
   run dir under its root. It waits 3 s before the group `SIGKILL` of a gone
   leader. Both follow `c9125eb8` and are
