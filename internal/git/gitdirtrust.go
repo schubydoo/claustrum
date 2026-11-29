@@ -1048,14 +1048,17 @@ func judgeStrayCommondir(g, cd string) (gitDirTrust, bool) {
 	return gitDirTrust{}, false
 }
 
-// unexaminedGitDir is the refusal for err, a failed Lstat of <G>/commondir, or a failed
-// Stat of an entry-shaped G whose commondir is missing. It is false for no error and
-// for "does not exist". The text carries the OS error without its operation and path.
-// For "file name too long" of the Lstat it is that of 683cc6a9 (measured on Linux with
-// a G of 4086 and 4087 bytes). Each other error, the Stat, macOS and Windows are
-// claustrum's own, not measured. On git.info, git.status and git.list_branches a G
-// that the walk found and the daemon cannot search is no repository first
-// (readGitDirTrust).
+// unexaminedGitDir is the refusal for err, a failed Lstat of <G>/commondir or a failed
+// Stat of an entry-shaped G whose commondir is missing. It is also the refusal for a
+// failed Stat of a G that the walk found, when walkStatRefuses takes it (judgeGitDir).
+// It is false for no error and for "does not exist". The text carries the OS error
+// without its operation and path. For "file name too long" of the Lstat it is that of
+// 683cc6a9 (measured on Linux with a G of 4086 and 4087 bytes). For the Stat of a
+// walk-found G it is that of 87375cc7 (measured on Windows with "shadowDirOff":true for
+// a junction to a UNC path). Each other error, the Stat
+// of an entry, and the Lstat on macOS and Windows are claustrum's own, not measured.
+// On git.info, git.status and git.list_branches a G that the walk found and the daemon
+// cannot search is no repository first (readGitDirTrust).
 func unexaminedGitDir(err error) (gitDirTrust, bool) {
 	if err == nil || errors.Is(err, fs.ErrNotExist) {
 		return gitDirTrust{}, false
