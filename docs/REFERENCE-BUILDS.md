@@ -1110,8 +1110,7 @@ It bounds the `git.worktree_create` post-checkout drain.
 temp sweep. That change was reconciled later, under issue 408.
 
 **How it was bounded.** Full frame captures against the new binary, plus VM
-measurements on Windows and macOS. The three-OS osparity sweep
-(`scratch/osparity/results/*-4534d86.json`) ran as well. Linux and macOS are
+measurements on Windows and macOS. A three-system sweep ran as well. Linux and macOS are
 byte-identical between claustrum and the reference. Windows is byte-identical apart from two things. One is
 the documented D16 divergence (git.status of a linked worktree). The other is the
 shared Windows worktree-timeout timing race, which the reference exhibits too.
