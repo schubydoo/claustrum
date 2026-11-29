@@ -1207,8 +1207,8 @@ func (c *hostCleaner) restoreRunFolder(e staleRunFolder, target, reason string) 
 // too many processes, it tidies the run dirs it listed.
 //
 // A stranded daemon is a daemon whose socket path no longer leads to it. On Linux 87375cc7
-// and 13047a51 end one that holds no daemon.lock and the members of its group before the
-// orphan groups (measured, endStranded). f6010b97 and 89cb6289 sent none there. On macOS
+// and 13047a51 end one whose socket folder is gone and that holds no daemon.lock, and the
+// members of its group, before the orphan groups (measured, endStranded). f6010b97 and 89cb6289 sent none there. On macOS
 // 87375cc7 and 13047a51 sent no signal to a stopped stranded daemon (measured), and the
 // pass sends none there.
 //
