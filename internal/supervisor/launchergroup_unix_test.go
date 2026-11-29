@@ -119,6 +119,42 @@ func TestSettleLeftGroupReapedSkips(t *testing.T) {
 	}
 }
 
+// TestSettleLeftGroupReapedProbesAfterTheStayKill: after the unattended end killed the
+// group of a Claude Code child that stayed, the end sends the probe and no SIGKILL
+// (13047a51, measured on macOS); that it comes after the reap is claustrum's own. No SIGKILL after a probe that finds the
+// group, and no probe for a launcher, a shutdown or a sweep kill, are claustrum's own.
+// The form runs on Linux too, through the fake.
+func TestSettleLeftGroupReapedProbesAfterTheStayKill(t *testing.T) {
+	stopped := &atomic.Bool{}
+	stopped.Store(true)
+	for _, tc := range []struct {
+		name  string
+		cli   bool
+		stops *atomic.Bool
+		swept bool
+		want  []syscall.Signal
+	}{
+		{"claude code", true, &atomic.Bool{}, false, []syscall.Signal{0}},
+		{"launcher", false, &atomic.Bool{}, false, nil},
+		{"shutdown began", true, stopped, false, nil},
+		{"sweep killed", true, &atomic.Bool{}, true, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sent := fakeLeftGroup(t, nil)
+			p := &Proc{stopsBegan: tc.stops, cliGroupEnd: tc.cli, cmd: &exec.Cmd{Process: &os.Process{Pid: fakeGroupNumber}}}
+			p.unheldKilled.Store(true)
+			p.sweepKilledGroup.Store(tc.swept)
+			p.settleLeftGroupReaped()
+			if got := sent(); !slices.Equal(got, tc.want) {
+				t.Errorf("signals = %v, want %v", got, tc.want)
+			}
+			if !p.groupKillClaimed.Load() {
+				t.Error("the claim is free after the unattended end killed the group")
+			}
+		})
+	}
+}
+
 // TestSettleLeftGroupReapedTakesNoLock: the end after the reap runs while another goroutine
 // holds p.mu, as emit does across a large marshal. So no lock widens the time between
 // the reap and the kill on macOS.

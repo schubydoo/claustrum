@@ -155,7 +155,8 @@ func (m *Manager) watchUnheld(p *Proc, h unheldHooks) {
 // exits by itself just before that can still get killedBy "unattended" and the left
 // line: a terminate call on an exited child counts as a delivery. No signal leaves
 // the handle or the job of that child (claustrum's own, not measured). A closed gate
-// sends nothing and logs nothing. A child that left gets no group SIGKILL of this end.
+// sends nothing and logs nothing. A child whose exit was seen before the kill step gets
+// no group SIGKILL of this end.
 //
 // Under p.mu, right before the SIGTERM, the end tests the shutdown and the clock at
 // now again. After the shutdown began it sends nothing. After a reattach it sends

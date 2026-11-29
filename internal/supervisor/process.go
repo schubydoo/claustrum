@@ -224,7 +224,9 @@ type Proc struct {
 	// p.mu, once a shutdown sent the group SIGKILL of that end (killHeldGroupAtStop), or
 	// found that heldGroupKilled is set. heldGroupKilled is set under p.mu once a client KILL,
 	// a killAndWait escalation or the SIGKILL of the end landed. Only a shutdown during the hold reads it.
+	// cliGroupEnd is set once at spawn: endsGroup for a Claude Code spawn with no launcher.
 	endsGroup       bool
+	cliGroupEnd     bool
 	leaderHeld      bool
 	keepsGroup      bool
 	stopKilledGroup bool
@@ -1495,6 +1497,7 @@ func (m *Manager) spawnWith(c *conn.Conn, id, command string, args []string, cwd
 		unheldTTL:  unheld,
 		stopsBegan: &m.startsStopped,
 	}
+	p.cliGroupEnd = p.endsGroup && launcher == nil
 	p.plainGroupEnd = launcher == nil && gitRead == nil && linkTTL == 0 && !tempRoot.Folder && !tempRoot.End && !tempRoot.Pty && unheld == 0 && !p.endsGroup
 	p.outPipes = [2]*os.File{stdoutR, stderrR}
 	if linkTTL > 0 {

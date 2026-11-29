@@ -82,16 +82,20 @@ The daemon ends an armed child that had no connection for a time. The spawn logs
 
 #### A child that left at the `SIGTERM` (build `13047a51`)
 
-On Linux and macOS `13047a51` sends no group `SIGKILL` after a child that left at the `SIGTERM` of the end (measured). A process that it left in its group lives on. `87375cc7` sends that `SIGKILL` (measured).
+On Linux and macOS the end of `13047a51` itself sends no group `SIGKILL` after a child that left at the `SIGTERM` (measured). For a plain spawn, a process that it left in its group lives on. `87375cc7` sends that `SIGKILL` (measured).
 
 - `CLAUDE_SSH_LEAVE_GROUPS=1` does not change this (measured on Linux and macOS).
 - A Claude Code that left still gets [the end of its group](#the-group-of-an-exited-claude-code-build-13047a51) (measured on Linux and macOS). With `CLAUDE_SSH_LEAVE_GROUPS=1` its member lives on (measured on macOS, claustrum's own on Linux).
 - On Windows no row of `13047a51` shows this end. claustrum keeps the job end of `87375cc7` there.
 
-Two differences from `13047a51` are claustrum's own. Both come after the group `SIGKILL` of a Claude Code that stayed:
+#### A Claude Code that stayed (build `13047a51`)
 
-- On macOS `13047a51` then sends the probe `kill(-<group>, 0)`, which delivers no signal. claustrum sends no probe there.
-- On Linux `13047a51` sends that group `SIGKILL` twice, 1.6 ms apart. claustrum sends it once.
+After the group `SIGKILL` of the end to a Claude Code that stayed, [the end of its group](#the-group-of-an-exited-claude-code-build-13047a51) still runs (`13047a51`, measured):
+
+- Linux: one more group `SIGKILL`, a few milliseconds after the first, before the reap.
+- macOS: the probe `kill(-<group>, 0)`, which delivers no signal, a few milliseconds after the `SIGKILL`. No `SIGKILL` follows.
+
+claustrum's own, not measured: neither goes to a launcher or after the shutdown began. On Linux none goes after a refused `SIGKILL`, a temp-root kill, a claim of another path such as a client `KILL`, or with `-keep-children`. On macOS the probe comes right after the reap, and no `SIGKILL` follows a probe that finds the group.
 
 #### A refused `SIGTERM`
 
@@ -225,7 +229,7 @@ That is the line of `13047a51` (measured on Linux and macOS).
 claustrum's own rules of this end, not measured:
 
 - A group number of 1 or less, the daemon's pid and the daemon's group get no signal.
-- After the temp-root or unattended end killed the group, this end sends nothing. It sends nothing either after the shutdown sent its `SIGKILL` to the group of an already held leader. On macOS, after any group `SIGKILL` of the shutdown, it sends nothing either.
+- After the temp-root end killed the group, this end sends nothing. After the unattended end killed it, this end sends nothing for a launcher, and for a Claude Code see [above](#a-claude-code-that-stayed-build-13047a51). It sends nothing either after the shutdown sent its `SIGKILL` to the group of an already held leader. On macOS, after any group `SIGKILL` of the shutdown, it sends nothing either.
 - After the exit of the leader, this end, the 1.5 s step of a shutdown and a client `KILL` share one claim on the group `SIGKILL`. A client `KILL` that passed its test just before the exit can still send a second one. A refused client or 1.5 s `KILL` gives the claim back, unless a mark of the end came meanwhile.
 - With `-keep-children` a shutdown that began before the last test of the Linux end gets no group `SIGKILL` from it. A signal that passed its test just before the shutdown still goes.
 - On Linux a request in the wait treats the child as exited, so its `exit` frame gets no `killedBy` from that request. A `process.kill` with `KILL` there ends the group at once.
