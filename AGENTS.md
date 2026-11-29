@@ -211,7 +211,7 @@ the cli-dir. Do not turn a remove of the prune or the sweeps into a tree delete.
 - **The host cleaner** (Linux and macOS) removes a run dir by one `os.Root.RemoveAll` at `<root>/run`, with
   a name from a directory read and no shape test (`removeRunDir`). An identity test precedes each signal
   ([guards](docs/DAEMON.md#host-cleaner-off-wire-linux-and-macos)). Never widen: Build no
-  run-dir name from a request value or an operator path. On Linux a stranded daemon with no lock gets one `SIGKILL`, and each
+  run-dir name from a request value or an operator path. On Linux a stranded daemon with no lock gets one `SIGKILL` (only `rpc.sock` gone: claustrum's own), and each
   group member `SIGTERM`, then `SIGKILL` after 3 s if it stays (`endStranded`). Never widen: signal only through
   the pid descriptor of `hcHoldStranded` after the identity test, never to a group, the own daemon, a serving
   daemon or the parent. On Linux an accepted `CLAUDE_SSH_RUN_FROM` place adds its root: an orphan CLI in
