@@ -170,13 +170,12 @@ git anywhere (`87375cc7` and `13047a51`, measured on Windows):
 
 Claustrum's own, not measured:
 
-- `git.status` with a git in a PATH folder too
 - the pick of the first absolute folder among several that hold a git
 - a git in a relative PATH folder other than the working folder
 - `GODEBUG=execerrdot=0` in the daemon's environment, and a git.bat or git.com file
 - a git.exe in the working folder when it is the first PATH entry, a later such entry, such an
   entry with no other git, and the other requests in that case
-- a git.exe in the working folder with a git in a PATH folder, for `git.list_branches` and
+- a git.exe in the working folder for `git.status`, `git.list_branches` and
   `git.worktree_remove`
 - no start test before the remove reply with no git
 - the no-git answer of every other request that tests for git in this state. These are
