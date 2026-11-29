@@ -4,6 +4,7 @@ package runlock
 
 import (
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -45,4 +46,17 @@ func realIsServeCmdline(pid int, socket string) bool {
 	}
 	argv := strings.Split(strings.TrimRight(string(b), "\x00"), "\x00")
 	return matchesServeArgv(argv, socket, ownExeName())
+}
+
+// RunsServeFor reports whether the /proc/<pid>/cmdline of pid holds a -serve flag and
+// a -socket that names socket, under any program name. It is the test of
+// matchesServeArgv with the base name of the peer's own argv[0], so only the two flags
+// count. The listener check of the bridge uses it. The eviction keeps isServeCmdline.
+func RunsServeFor(pid int, socket string) bool {
+	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")
+	if err != nil {
+		return false
+	}
+	argv := strings.Split(strings.TrimRight(string(b), "\x00"), "\x00")
+	return matchesServeArgv(argv, socket, filepath.Base(argv[0]))
 }

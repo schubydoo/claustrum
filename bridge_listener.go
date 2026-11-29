@@ -9,7 +9,7 @@ import (
 // bridgeListenerEnv is the variable of the bridge that asks it to check the
 // listener of the socket (13047a51, measured on Linux, macOS and Windows). The
 // check comes before the bridge sends anything. A refused listener gets nothing
-// (measured on macOS, claustrum's own on Linux and Windows).
+// (measured on macOS, and on Linux for other_process, claustrum's own for the rest).
 const bridgeListenerEnv = "CLAUDE_SSH_LISTENER_CHECK"
 
 // ownerRejectStatus is the exit status of a bridge that refused the listener
@@ -61,19 +61,19 @@ func (e *ownerRejection) Error() string {
 var listenerAnswerOf = listenerAnswer
 
 // judgeSocketOwner runs the listener check on nc, a connection of the
-// bridge, before the bridge sends anything (measured on macOS). A pass writes the line
+// bridge to socket, before the bridge sends anything (measured on macOS). A pass writes the line
 // "claustrum: listener check (<answer>)" to the writer stderr, which is io.Discard
 // on a redial. The text of the reference
 // differs only in the program name (13047a51, measured on Linux, macOS and
 // Windows). A strict mode refuses any answer but "on" with the kind too_weak.
 // The check runs after a good dial, so a failed dial still gives "dial server:"
 // and exit 1 (measured on Windows).
-func judgeSocketOwner(nc net.Conn, value string, set bool, stderr io.Writer) error {
+func judgeSocketOwner(nc net.Conn, socket, value string, set bool, stderr io.Writer) error {
 	mode := ownerTestLevel(value, set)
 	if mode == ownerTestNone {
 		return nil
 	}
-	answer, refusal := listenerAnswerOf(nc)
+	answer, refusal := listenerAnswerOf(nc, socket)
 	if refusal != nil {
 		return refusal
 	}
