@@ -1636,7 +1636,7 @@ func (p *Proc) waitReapAndDrain(wg *sync.WaitGroup, stdoutR, stderrR *os.File, g
 		p.killGroupOnTempRootExit()
 	}
 	if p.unheldTTL > 0 {
-		p.killGroupOnUnheldExit()
+		p.closeUnheldGateOnExit()
 	}
 	drained := make(chan struct{})
 	go func() { wg.Wait(); close(drained) }()
@@ -1667,7 +1667,7 @@ func (p *Proc) waitReapAndDrain(wg *sync.WaitGroup, stdoutR, stderrR *os.File, g
 	// once the last group member goes. Record that BEFORE the drain window
 	// opens, so no signal path can target a recycled id while we wait.
 	// The gate of the end closes before reaped turns true. On Linux and macOS it is
-	// closed already (killGroupOnUnheldExit).
+	// closed already (closeUnheldGateOnExit).
 	if p.unheldTTL > 0 {
 		p.unheldGate.Close()
 	}

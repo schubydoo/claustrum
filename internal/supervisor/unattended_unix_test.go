@@ -43,10 +43,10 @@ func endUnheldNow(t *testing.T, f *unheldTicks, p *Proc) {
 	}
 }
 
-// TestUnheldEndOfAChildThatLeaves: a child that ends on the SIGTERM gets the SIGKILL of
-// its group after it left, and a process in its group ends with it. The left line
-// comes before the exited line (87375cc7, measured on Linux and macOS).
-// No SIGHUP goes out. The grandchild is the test's own.
+// TestUnheldEndOfAChildThatLeaves: a child that ends on the SIGTERM gets no group
+// SIGKILL, and a process in its group lives on. The left line comes before the exited
+// line (13047a51, measured on Linux and macOS). No SIGHUP goes out.
+// The grandchild is the test's own.
 func TestUnheldEndOfAChildThatLeaves(t *testing.T) {
 	buf := captureLogBuf(t)
 	f := fakeUnheldTicker(t)
@@ -55,27 +55,99 @@ func TestUnheldEndOfAChildThatLeaves(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "kid")
 	p, _ := spawnUnheldHelper(t, m, "al-left", "term-exit0-kid", pidFile)
 	<-f.steps
-	kid := waitPIDFile(t, pidFile)
-	gone := false
-	t.Cleanup(func() {
-		if !gone {
-			_ = syscall.Kill(kid, syscall.SIGKILL)
-		}
-	})
+	kid := drainMemberPid(t, pidFile)
 	endUnheldNow(t, f, p)
-	if got := sent(p.cmd.Process); !slices.Equal(got, []string{"TERM", "KILL"}) {
-		t.Errorf("signals = %q, want TERM, then the group KILL", got)
+	if got := sent(p.cmd.Process); !slices.Equal(got, []string{"TERM"}) {
+		t.Errorf("signals = %q, want TERM alone", got)
 	}
 	wantLinesInOrder(t, buf.String(),
 		"[process.Manager] Process al-left: no connection attached for 1m0s: it left at SIGTERM",
 		"[process.Manager] Process al-left exited with code 0, asked to end by this daemon (unattended)")
-	for deadline := time.Now().Add(5 * time.Second); !gone; time.Sleep(20 * time.Millisecond) {
-		if syscall.Kill(kid, 0) != nil {
-			gone = true
-		} else if time.Now().After(deadline) {
-			t.Fatalf("the process %d in the group lives on", kid)
+	wantMemberLivesFor(t, kid, 500*time.Millisecond)
+}
+
+// wantMemberLivesFor fails if the process pid ends within d.
+func wantMemberLivesFor(t *testing.T, pid int, d time.Duration) {
+	t.Helper()
+	for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		if !memberLives(pid) {
+			t.Fatalf("the process %d in the group ended", pid)
 		}
 	}
+}
+
+// spawnUnheldNamed is spawnUnheldHelper with the helper started under the command
+// dir/name, a link to the test binary.
+func spawnUnheldNamed(t *testing.T, m *Manager, id, name, mode string, args ...string) *Proc {
+	t.Helper()
+	exe, env := helperCommand(t, mode)
+	command := filepath.Join(t.TempDir(), name)
+	if err := os.Symlink(exe, command); err != nil {
+		t.Fatal(err)
+	}
+	c, lines := rawLineConn(t)
+	p, err := m.SpawnWithTempRoot(c, id, command, args, "", env, false, nil, 0, TempRootAsk{}, nil, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { endOwnChild(t, p) })
+	nextLine(t, lines, `"stream":"stdout"`, 20*time.Second)
+	m.DetachConn(c)
+	return p
+}
+
+// TestUnheldLeftGroupByShape: after a child that left at the SIGTERM, a plain spawn
+// keeps the process in its group, also with CLAUDE_SSH_LEAVE_GROUPS=1 (13047a51,
+// measured on Linux and macOS). A Claude Code spawn gets its group ended by the end
+// of an exited Claude Code (measured on Linux and macOS).
+// With CLAUDE_SSH_LEAVE_GROUPS=1 it keeps the process (measured on macOS, Linux is
+// claustrum's own). The grandchild is the test's own.
+func TestUnheldLeftGroupByShape(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		cmd   string
+		leave bool
+		ends  bool
+	}{
+		{"plain", "plain-child", false, false},
+		{"plain leave", "plain-child", true, false},
+		{"claude code", "ccd-cli", false, true},
+		{"claude code leave", "ccd-cli", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := fakeUnheldTicker(t)
+			m := newTestProcManager(t)
+			m.LeaveGroups = tc.leave
+			pidFile := filepath.Join(t.TempDir(), "kid")
+			p := spawnUnheldNamed(t, m, "lg", tc.cmd, "term-exit0-kid", pidFile)
+			<-f.steps
+			kid := drainMemberPid(t, pidFile)
+			endUnheldNow(t, f, p)
+			if tc.ends {
+				awaitDrainMemberGone(t, kid)
+				return
+			}
+			wantMemberLivesFor(t, kid, 500*time.Millisecond)
+		})
+	}
+}
+
+// TestUnheldStayKillsTheGroup: a child that stays at the SIGTERM gets the group SIGKILL
+// at the end of the wait, and a process in its group that ignores SIGTERM ends with it
+// (87375cc7 and 13047a51, measured on Linux and macOS). The wait is shrunk here, and
+// the member is the test's own.
+func TestUnheldStayKillsTheGroup(t *testing.T) {
+	old := unheldEndGrace
+	unheldEndGrace = 200 * time.Millisecond
+	t.Cleanup(func() { unheldEndGrace = old })
+	f := fakeUnheldTicker(t)
+	m := newTestProcManager(t)
+	pidFile := filepath.Join(t.TempDir(), "member")
+	p := spawnUnheldNamed(t, m, "sg", "plain-leader", "group-leader", "cli", pidFile, "closed", "ignore", "ignore")
+	member := drainMemberPid(t, pidFile)
+	<-f.steps
+	endUnheldNow(t, f, p)
+	awaitDrainMemberGone(t, member)
 }
 
 // TestUnheldEndOfAChildThatStays: a child that ignores the SIGTERM gets the group SIGKILL

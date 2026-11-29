@@ -251,11 +251,11 @@ the cli-dir. Do not turn a remove of the prune or the sweeps into a tree delete.
 - **A give-up during a start.** A spawn of an `id` given up after its start test ends its new child (on Linux and macOS a group `SIGKILL`)
   (`endUnstarted`, [process.spawn](docs/protocol/process-spawn.md#a-give-up-during-the-start)). Never widen: send it only to
   the group that this spawn made, before the one `cmd.Wait` of that child, and to no other child.
-- **The unattended end of a spawn** (87375cc7). `SIGTERM` to the child, then the group `SIGKILL` after at most 7 s (Linux,
-  macOS). Windows ends the job (`endUnheld`, `killGroupOnUnheldExit`,
+- **The unattended end of a spawn** (87375cc7). `SIGTERM` to the child. A child that stays gets the group `SIGKILL` after 7 s (Linux,
+  macOS). One that left gets none from this end (13047a51, Linux, macOS). Windows ends the job (`endUnheld`,
   [process.spawn](docs/protocol/process-spawn.md#the-unattended-end-build-87375cc7)). Never widen: arm it only for an
-  accepted top-level unattendedSeconds above 0. Send no `SIGKILL` for a refused `SIGTERM`. Signal only that child, its group or its job, and none to a group that
-  the spawn did not make. Send each signal through `unheldGate` before the reap (Linux, macOS). Start no end after the
+  accepted top-level unattendedSeconds above 0. Send no `SIGKILL` for a refused `SIGTERM`, and none from this end once it saw the exit of the child. Signal only that child, its job, or the group that
+  its spawn made, before its reap. Send each signal through `unheldGate` before the reap (Linux, macOS). Start no end after the
   shutdown began.
 
 #### The group of an exited child

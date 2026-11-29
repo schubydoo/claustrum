@@ -87,11 +87,14 @@ var capabilityMethods = append(append([]string{
 // launcher.exit_ends_group on Linux only (hostLimitFeatures, measured on Linux, macOS and
 // Windows). 13047a51 lists process.spawn.host_creds_pipe last on Linux (hostCredsFeatures,
 // measured). 13047a51 inserted process.spawn.env_only_if_sent after launcher.supplies_cli
-// (measured on Linux, macOS and Windows). The array is always emitted.
+// (measured on Linux, macOS and Windows). 13047a51 inserted
+// process.spawn.unattended_leaves_group after process.spawn.unattended_seconds (measured
+// on Linux, macOS and Windows). The array is always emitted.
 var capabilityFeatures = append(append(append(append(append([]string{
 	"process.stdin.offset",
 	"process.spawn.refuses_given_up_id",
 	"process.spawn.unattended_seconds",
+	"process.spawn.unattended_leaves_group",
 	"process.kill.farewell",
 	"files.extract_tar.execBit",
 	"files.list.includeDotNames",
