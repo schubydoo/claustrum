@@ -572,7 +572,7 @@ func TestPassEndsOnlyTheMeasuredOrphanGroups(t *testing.T) {
 
 // TestPassOwnSocketLines pins the pass-starting line and the own-socket line for a socket that
 // another process answers. The own-socket line was measured. The pass-starting line is
-// claustrum's own, not measured. The line for a socket that does not lead anywhere is
+// the text of 87375cc7 and 13047a51 (measured on Linux). The line for a socket that does not lead anywhere is
 // claustrum's own (origin/main wording); it is asserted separately below.
 func TestPassOwnSocketLines(t *testing.T) {
 	c := &hostCleaner{roots: &hostRoots{roots: []string{"/opt/claude"}}, ownSocket: "/opt/claude/run/self/rpc.sock", selfPid: 1}
@@ -585,7 +585,7 @@ func TestPassOwnSocketLines(t *testing.T) {
 		t.Errorf("summary = %+v, want zero", sum)
 	}
 	got := buf.String()
-	// Claustrum's own, not measured: the line is 99 bytes.
+	// The measured line is 99 bytes.
 	if len(hcPassStartLine) != 99 {
 		t.Errorf("pass line is %d bytes, want 99", len(hcPassStartLine))
 	}
