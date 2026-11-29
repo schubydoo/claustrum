@@ -21,7 +21,7 @@ import (
 // The host cleaner (reference build 19f30c46). The cleaner is a periodic,
 // host-wide sweep the daemon starts at -serve startup: it ends orphaned Claude Code process
 // groups, retires abandoned daemons and tidies their stale run dirs. On Linux it also ends
-// stranded daemons (see Pass). This file holds the
+// stranded daemons that hold no daemon.lock (see Pass). This file holds the
 // shared decision layer — the containment (roots + membership), the judges, the destructive
 // enders, the run-dir tidy, and the Start/Pass/Keepalive lifecycle. The OS-specific reads it
 // drives (process inspection, snapshot, socket-peer, lock and open-file probes) live in
@@ -1207,9 +1207,10 @@ func (c *hostCleaner) restoreRunFolder(e staleRunFolder, target, reason string) 
 // too many processes, it tidies the run dirs it listed.
 //
 // A stranded daemon is a daemon whose socket path no longer leads to it. On Linux 87375cc7
-// and 13047a51 end it and the members of its group before the orphan groups (measured,
-// endStranded). f6010b97 and 89cb6289 sent none there. On macOS 87375cc7 and 13047a51 sent
-// no signal to a stopped stranded daemon (measured), and the pass sends none there.
+// and 13047a51 end one that holds no daemon.lock and the members of its group before the
+// orphan groups (measured, endStranded). f6010b97 and 89cb6289 sent none there. On macOS
+// 87375cc7 and 13047a51 sent no signal to a stopped stranded daemon (measured), and the
+// pass sends none there.
 //
 // The two lines about a limit are the reference's, measured on Linux. One is for more
 // than hcMaxSnapshot processes (measured). The other is for more than hcMaxGroups orphan

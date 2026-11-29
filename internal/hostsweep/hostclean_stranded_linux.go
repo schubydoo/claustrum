@@ -14,10 +14,12 @@ import (
 // socket path no longer leads to it. 87375cc7 and 13047a51 end it with one SIGKILL
 // through a pid file descriptor. A process left in its group then gets SIGTERM through a
 // pid file descriptor, and SIGKILL through the same descriptor 3 s later if it still runs
-// (measured on Linux). The row had a daemon whose socket folder was gone, and a member of
-// its group that ignored SIGTERM. Both builds end such a daemon from an age of 5 minutes:
-// 300 s ended, 270 s spared (measured on Linux, not finer than 30 s). Every other gate below
-// is claustrum's own, not measured.
+// (measured on Linux). The row had a daemon whose socket folder was gone and that held no
+// daemon.lock descriptor, and a member of its group that ignored SIGTERM. Both builds end
+// such a daemon from an age of 5 minutes: 300 s ended, 270 s spared (measured on Linux, not
+// finer than 30 s). Both builds spare a real daemon that still holds daemon.lock, with its
+// run folder or only rpc.sock gone (measured on Linux). Every other gate below is
+// claustrum's own, not measured.
 // macOS has no such step (hostclean_darwin.go).
 
 // hcHoldStranded is holdByFD behind a seam, so a test never signals a real process. Each
@@ -58,8 +60,10 @@ func hcHoldsRunDirLock(pid int) (holds, canRead bool) {
 // this user's own, in this namespace, not stopped and past the age of 5 minutes. It runs the
 // daemon binary under the socket root, serves a run-dir socket there and carries the
 // daemon-child marker. Its descriptors read, it holds no daemon.lock and has no client. Its
-// socket path then does not exist. Any other state of the socket spares it. The other
-// gates are claustrum's own, not measured. The row showed a socket path that did not exist.
+// socket path then does not exist. Any other state of the socket spares it. A real daemon of
+// both builds still held daemon.lock after its rpc.sock or its run folder was deleted, and
+// both builds spared it (measured on Linux). The end of a daemon with no lock and only
+// rpc.sock gone, and the other gates, are claustrum's own, not measured.
 func (c *hostCleaner) findStranded(procs []hcTracked) []strandedDaemon {
 	var out []strandedDaemon
 	for _, t := range procs {

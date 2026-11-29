@@ -19,9 +19,10 @@ import (
 )
 
 // The stranded step of a pass on Linux. 87375cc7 and 13047a51 measured on Linux: a daemon
-// whose socket folder is gone gets one SIGKILL through a pid file descriptor. A member of
-// its group gets SIGTERM, then SIGKILL through the same descriptor 3 s later. Every signal
-// here goes through the seams of hcNewPassFixture, which reach fake pids only.
+// whose socket folder is gone and that holds no daemon.lock gets one SIGKILL through a pid
+// file descriptor. A member of its group gets SIGTERM, then SIGKILL through the same
+// descriptor 3 s later. Every signal here goes through the seams of hcNewPassFixture, which
+// reach fake pids only.
 
 // hcPlantStranded makes a daemon of the fixture at <base>/srv/<ver>/server that serves the
 // socket <base>/run/<gone>/rpc.sock, whose folder does not exist. It is old, marked and has
@@ -128,7 +129,8 @@ func TestPassSendsNoSIGKILLToAMemberThatEnds(t *testing.T) {
 }
 
 // TestPassSparesTheseDaemons: each shape here gets no signal and no stranded line. The
-// gates are claustrum's own, not measured: the row showed a daemon with none of them.
+// spare of a real daemon that holds daemon.lock and of a young one is measured (see findStranded
+// and TestStrandedAndOrphanAgeIsFiveMinutes). The other gates are claustrum's own, not measured.
 func TestPassSparesTheseDaemons(t *testing.T) {
 	const d = noSuchPid + 31
 	cases := []struct {
