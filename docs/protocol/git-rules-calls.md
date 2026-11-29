@@ -147,6 +147,34 @@ Claustrum's own, not measured:
   of the off switch or of the session folders shows only after that. Each git call
   still passes over a session-folder git at its start
 
+## The git in the working folder (Windows)
+
+On Windows the lookup of git skips the daemon's working folder. A git.exe or a git.cmd file there
+never runs. With a git in a PATH folder too, each call runs the git of a PATH folder.
+`git.worktree_create`, `git.info`, `git.list_branches` and `git.worktree_remove` then work on the
+repository (`87375cc7` and `13047a51`, measured on Windows).
+
+With no git in a PATH folder, git counts as not found. Nothing is created or removed. These are the
+replies for a repository with a worktree, the same as with no git anywhere (`87375cc7` and
+`13047a51`, measured on Windows):
+
+| Method | Reply |
+|--------|-------|
+| `git.info` | `{"isRepo":false,"repoSlug":"","defaultBranch":""}` |
+| `git.status` | `{"isRepo":false,"clean":false}` |
+| `git.list_branches` | `{"isRepo":false,"branches":[]}` |
+| `git.worktree_remove` | `{"success":false,"error":"failed to remove worktree: could not check whether <p> is locked (its registrations could not be examined); retry"}` |
+| `git.worktree_create` | `{"success":false,"error":"not a git repository","errorCode":"git_not_found"}` |
+
+Claustrum's own, not measured:
+
+- `git.status` with a git in a PATH folder too
+- the pick of the first absolute folder among several that hold a git
+- a git in a relative PATH folder other than the working folder
+- no start test before the remove reply with no git
+- Linux and macOS keep the lookup of Go, which refuses a git that PATH finds relative to the
+  working folder
+
 ## The daemon's own git environment
 
 A rule here holds on Linux, macOS and Windows, unless it names fewer systems. A git in a
