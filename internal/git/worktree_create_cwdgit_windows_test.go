@@ -10,8 +10,8 @@ import (
 	"testing"
 )
 
-// cwdGitPlants are the gits of the measured rows in the daemon's working folder: a
-// git.exe and a .cmd file named git. Each fails, and the .cmd file writes a marker
+// cwdGitPlants are the gits in the daemon's working folder: a git.exe and a .cmd
+// file named git. Each fails, and the .cmd file writes a marker
 // in the working folder, so a run of it shows.
 func cwdGitPlants(t *testing.T) []struct {
 	name  string
@@ -55,7 +55,8 @@ func TestCreateWithGitOnlyInTheWorkingFolderAnswersGitNotFound(t *testing.T) {
 
 // In that state git.info, git.status, git.list_branches and git.worktree_remove
 // give their replies with no git, and nothing is removed (87375cc7 and 13047a51,
-// measured on Windows). Mutation: make lookGit keep exec.ErrDot, and the replies
+// measured on Windows with a .cmd file named git; the git.exe row is claustrum's own
+// for git.status, git.list_branches and git.worktree_remove). Mutation: make lookGit keep exec.ErrDot, and the replies
 // differ. Mutation: drop the removeNoGitRefusesLockCheck
 // test in gitWorktreeRemoveLocked, and the remove answers the text of the failed
 // start test.
