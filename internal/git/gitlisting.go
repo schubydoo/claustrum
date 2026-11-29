@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"unicode"
 )
@@ -221,6 +223,32 @@ func (r listingRun) gitNotOnPath() bool {
 // It starts no process but the `--exec-path` call of ShellPathGit.
 func gitLookupError() error {
 	if _, err := exec.LookPath("git"); errors.Is(err, exec.ErrNotFound) && ShellPathGit() == "" {
+		return err
+	}
+	return nil
+}
+
+// createDotGitIsNone is true where git.worktree_create counts a git that only the
+// working folder holds as no git. With no git in the PATH folders and a git.exe or
+// a command script named git in the daemon's working folder, the create answers git_not_found and
+// makes no worktree (87375cc7 and 13047a51, measured on Windows). Linux and macOS keep
+// gitLookupError (claustrum's own, not measured there).
+var createDotGitIsNone = runtime.GOOS == "windows"
+
+// createGitLookupError is gitLookupError for git.worktree_create. Where
+// createDotGitIsNone holds, a lookup that finds git only relative to the working
+// folder (exec.ErrDot) while no absolute PATH folder holds a git counts as no git.
+// With a git in a PATH folder too, the create goes on and fails at its first git call
+// with Go's refusal text. Only the create uses this test: the other git methods keep
+// gitLookupError (both claustrum's own, not measured).
+func createGitLookupError() error {
+	if err := gitLookupError(); err != nil {
+		return err
+	}
+	if !createDotGitIsNone {
+		return nil
+	}
+	if _, err := exec.LookPath("git"); errors.Is(err, exec.ErrDot) && len(gitsOn(os.Getenv("PATH"))) == 0 {
 		return err
 	}
 	return nil
