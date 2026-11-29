@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -410,6 +411,29 @@ func TestCheckPlaceLinuxUnreadable(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(a, 0o755) })
 	wantPlaceDenial(t, examinePlace(f.file, placeTestVersion), "cannot_tell", f.file,
 		"`"+f.srvDir+"`, on the way to the helper, cannot be checked: permission denied")
+}
+
+// TestCheckPlaceLinuxFailedOpen pins that a failed open of an entry, or a
+// failed call on its handle, gives the cannot_tell text of claustrum's own.
+func TestCheckPlaceLinuxFailedOpen(t *testing.T) {
+	f := newPlaceFixture(t)
+	placeOpenEntry = func(p string) error {
+		if p == f.srvDir {
+			return &fs.PathError{Op: "fstat", Path: p, Err: errors.New("boom")}
+		}
+		return nil
+	}
+	wantPlaceDenial(t, examinePlace(f.file, placeTestVersion), "cannot_tell", f.file, "`"+f.srvDir+"`, on the way to the helper, cannot be checked: boom")
+}
+
+// TestReadPlaceHandleBadHandle pins that the first failed call on the handle
+// ends the reads and names its call.
+func TestReadPlaceHandleBadHandle(t *testing.T) {
+	err := readPlaceHandle("p", -1)
+	var pe *fs.PathError
+	if !errors.As(err, &pe) || pe.Op != "fcntl" || pe.Path != "p" || !errors.Is(err, unix.EBADF) {
+		t.Errorf("bad handle: %v, want an fcntl EBADF error", err)
+	}
 }
 
 // noOwnerInfo is a FileInfo whose Sys gives no owner.

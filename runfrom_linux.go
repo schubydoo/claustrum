@@ -48,18 +48,7 @@ var (
 			return &fs.PathError{Op: "open", Path: path, Err: err}
 		}
 		defer func() { _ = unix.Close(fd) }()
-		if _, err := unix.FcntlInt(uintptr(fd), unix.F_GETFL, 0); err != nil {
-			return &fs.PathError{Op: "fcntl", Path: path, Err: err}
-		}
-		var st unix.Stat_t
-		if err := unix.Fstat(fd, &st); err != nil {
-			return &fs.PathError{Op: "fstat", Path: path, Err: err}
-		}
-		var sfs unix.Statfs_t
-		if err := unix.Fstatfs(fd, &sfs); err != nil {
-			return &fs.PathError{Op: "fstatfs", Path: path, Err: err}
-		}
-		return nil
+		return readPlaceHandle(path, fd)
 	}
 	// placeHasCaps answers whether a file carries file capabilities.
 	placeHasCaps = func(path string) (bool, error) {
@@ -158,6 +147,27 @@ func fileSystemName(magic int64) string {
 		return "nfs"
 	}
 	return ""
+}
+
+// readPlaceHandle makes the three calls on the handle of an entry in their
+// order: the flags, the stat and the file system. The first failed call ends
+// it (claustrum's own).
+func readPlaceHandle(path string, fd int) error {
+	var st unix.Stat_t
+	var sfs unix.Statfs_t
+	for _, c := range []struct {
+		op   string
+		call func() error
+	}{
+		{"fcntl", func() error { _, err := unix.FcntlInt(uintptr(fd), unix.F_GETFL, 0); return err }},
+		{"fstat", func() error { return unix.Fstat(fd, &st) }},
+		{"fstatfs", func() error { return unix.Fstatfs(fd, &sfs) }},
+	} {
+		if err := c.call(); err != nil {
+			return &fs.PathError{Op: c.op, Path: path, Err: err}
+		}
+	}
+	return nil
 }
 
 // nobodyUID is the owner that a login sees for a file whose real owner it
