@@ -173,10 +173,8 @@ Claustrum's own, not measured:
 - a git in a relative PATH folder other than the working folder
 - no start test before the remove reply with no git
 - the no-git answer of every other request that tests for git in this state. These are
-  `git.worktree_remove` of a gone worktree, both create and remove with `worktreeRoot`, and
-  each request with `"shadowDirOff":true`
-- a remove with `worktreeRoot` then answers `failed to remove worktree: cannot determine the
-  repository's work tree: exec: "git": executable file not found in %PATH%` (from the code)
+  `git.worktree_remove` of a gone worktree and each request with `"shadowDirOff":true`. A
+  create or remove with `worktreeRoot` is refused on Windows before any git call
 - Linux and macOS keep the lookup of Go, which refuses a git that PATH finds relative to the
   working folder
 
