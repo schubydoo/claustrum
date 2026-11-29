@@ -750,6 +750,15 @@ func gitDefaultBranch(u gitUse, dir string) string {
 	return name
 }
 
+// removeNoGitRefusesLockCheck is true where git.worktree_remove of a worktree
+// folder that exists in an existing repository answers lockCheckRefusal with no
+// git. 87375cc7 and 13047a51 answer so on Windows with no git anywhere, and with a
+// git in the working folder alone, which counts as no git (lookGit, measured on
+// Windows). Nothing is removed. That no start test runs is claustrum's own, not
+// measured. Linux and macOS keep the text of the failed start test after the
+// words of the lock check.
+var removeNoGitRefusesLockCheck = runtime.GOOS == "windows"
+
 // statusNoGitRunsTest is true where git.status with no git on PATH also runs a
 // start test. Each system answers isRepo:false there (4c111e86, measured on
 // Linux, macOS and Windows). On Windows 4c111e86 then kept the failure, and
@@ -1369,14 +1378,14 @@ func gitWorktreeCreateLocked(req *gitCall, p *gitParams, repo string, arrival ti
 	}
 	// With no git on PATH, 4c111e86 answers not_a_repo after the marker test and
 	// before the count check, also with a worktreeRoot. Nothing is made (measured
-	// on Linux and macOS, and on Windows for a missing baseRepo). On Windows an
-	// existing baseRepo gets it too (claustrum's own, not measured). The order
+	// on Linux and macOS, and on Windows for a missing baseRepo). Its reply on
+	// Windows for an existing baseRepo is not measured. The order
 	// against a trust refusal is not measured. 87375cc7 answers the code
 	// git_not_found there, with the same text, also with a git of the login-shell
 	// PATH that it does not use (measured on Linux and macOS). On Windows it is
-	// measured for a missing and an existing baseRepo, and a git that only the
-	// working folder holds counts as none (createGitLookupError).
-	if createGitLookupError() != nil {
+	// measured for a missing and an existing baseRepo, and a git in the working
+	// folder with none in a PATH folder counts as none (lookGit).
+	if gitLookupError() != nil {
 		return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: "not a git repository", ErrorCode: "git_not_found"})
 	}
 	if msg, bad := daemonCountRefusal(); bad {
@@ -3538,6 +3547,11 @@ func gitWorktreeRemoveLocked(req *gitCall, p *gitParams, repo string) rpc.Respon
 			if msg := alternatesRefusal(t.pinCommonDir, false); msg != "" {
 				return refuse("failed to remove worktree: could not check whether " + p.WorktreePath + " is locked: " + msg)
 			}
+		}
+		// On Windows a remove with no git gets the lock-check refusal here, with no
+		// start test (removeNoGitRefusesLockCheck).
+		if removeNoGitRefusesLockCheck && gitLookupError() != nil {
+			return refuse(lockCheckRefusal(p.WorktreePath))
 		}
 		// The daemon's own read of the repository's config comes before the listing
 		// (repoConfigGate). The worktree stays (measured on Linux). The path is
