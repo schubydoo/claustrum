@@ -229,7 +229,7 @@ That is the line of `13047a51` (measured on Linux and macOS).
 claustrum's own rules of this end, not measured:
 
 - A group number of 1 or less, the daemon's pid and the daemon's group get no signal.
-- After the temp-root end killed the group, this end sends nothing. After the unattended end killed it, this end sends nothing for a launcher, and for a Claude Code see [above](#a-claude-code-that-stayed-build-13047a51). It sends nothing either after the shutdown sent its `SIGKILL` to the group of an already held leader. On macOS, after any group `SIGKILL` of the shutdown, it sends nothing either.
+- After the temp-root end killed the group, this end delivers no signal. After the unattended end killed it, this end sends nothing for a launcher, and for a Claude Code see [above](#a-claude-code-that-stayed-build-13047a51). It sends nothing either after the shutdown sent its `SIGKILL` to the group of an already held leader. On macOS, after any group `SIGKILL` of the shutdown, it sends nothing either.
 - After the exit of the leader, this end, the 1.5 s step of a shutdown and a client `KILL` share one claim on the group `SIGKILL`. A client `KILL` that passed its test just before the exit can still send a second one. A refused client or 1.5 s `KILL` gives the claim back, unless a mark of the end came meanwhile.
 - With `-keep-children` a shutdown that began before the last test of the Linux end gets no group `SIGKILL` from it. A signal that passed its test just before the shutdown still goes.
 - On Linux a request in the wait treats the child as exited, so its `exit` frame gets no `killedBy` from that request. A `process.kill` with `KILL` there ends the group at once.
