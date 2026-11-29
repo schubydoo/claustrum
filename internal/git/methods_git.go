@@ -1265,8 +1265,8 @@ func resolvedPairTree(held *acceptedGitDir, repo, leaf string) string {
 // pair of a create. With "shadowDirOff":true, when the calls name no copy and
 // the daemon is not in the state fallback-git, both pairs get
 // GIT_SSH_COMMAND=false, whatever the daemon has (c9125eb8 and b3081b51,
-// measured on Linux). macOS and Windows follow Linux
-// (claustrum's own, not measured). In every other state it is req.use.
+// measured on Linux). macOS follows Linux (claustrum's own, not measured).
+// 87375cc7 does the same on Windows (measured with no daemon value). In every other state it is req.use.
 func pairSSHUse(req *gitCall, member bool) gitUse {
 	u := req.use
 	if member && !u.shadow() && req.shadow.readsRepoConfig() {

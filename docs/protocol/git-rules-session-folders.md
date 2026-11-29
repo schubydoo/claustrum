@@ -126,7 +126,7 @@ in a session folder. Only that exact name counts: on Windows
 (measured on Windows). A PATH entry with a link to such a folder
 counts too. The next git on the PATH of the daemon runs, and the daemon logs the first
 line below (measured on Linux, macOS and Windows). claustrum logs it once for each
-path (claustrum's own, not measured). On macOS a PATH entry that names a session folder in other letter
+path (claustrum's own, not measured). After a CLI-path spawn in `<w>`, `4c111e86` and `87375cc7` ran a PATH git in a subfolder of `<w>` with no line (measured on Linux). Claustrum passes over it (claustrum's own). On macOS a PATH entry that names a session folder in other letter
 case is passed over too (measured on macOS). On Windows the paths match in any letter
 case (measured on Windows).
 
