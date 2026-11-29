@@ -29,8 +29,9 @@ func openBelow(t *testing.T, dir string) []string {
 
 // A gone leaf whose folder .claude is gone too, as in the rows. At the branch step the
 // remove holds no handle in the first repository. On Windows such a handle blocked a
-// move of a folder above baseRepo (claustrum's Windows test, measured). 13047a51 and
-// 87375cc7 let that move land before the reply (measured on Windows). The move is seen, and the second repository stays whole.
+// move of a folder above baseRepo (claustrum's Windows test, measured). On 13047a51 and
+// 87375cc7 that move lands during the request in the runs where the ref goes or the
+// reply is an error (measured on Windows). The move is seen, and the second repository stays whole.
 // Mutation: in removeGoneWorktree, drop the
 // closeRemoveHold call before the branch step.
 func TestRemoveOfAGoneLeafHoldsNoHandleAtTheBranchStep(t *testing.T) {

@@ -4483,9 +4483,10 @@ func removeGoneWorktree(req *gitCall, p *gitParams, repo, path string) rpc.Respo
 	// The hold of the git directory ends after the entry step. Its path and identity
 	// stay for the test below. With the hold open, a rename of a folder above baseRepo
 	// failed on Windows through the branch step. claustrum's Windows test shows that the
-	// hold blocked it (measured). On 13047a51 and 87375cc7 the rename lands before the
-	// reply (measured on Windows). Most runs then keep the ref of the same name in the
-	// second repository, and some delete it, also with a lock on its worktree there
+	// hold blocked it (measured). On 13047a51 and 87375cc7 the rename lands during the
+	// request in the runs where the ref goes or the reply is an error (measured on
+	// Windows). Most runs keep the ref of the same name in the second repository, and
+	// some delete it, also with a lock on its worktree there
 	// (13047a51, 87375cc7 and claustrum, measured on Windows).
 	held := req.removeHold != nil
 	req.closeRemoveHold()
