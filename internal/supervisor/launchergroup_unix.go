@@ -56,10 +56,12 @@ func (p *Proc) groupAlreadyEnded() bool {
 
 // probesAfterStayKill reports the case of the probe kill(-pgid, 0) right after the reap
 // on macOS: the unattended end killed the group of a Claude Code child that stayed at
-// its SIGTERM. 13047a51 sends that probe a few milliseconds after the SIGKILL of the end, and no
+// its SIGTERM. 13047a51 sends that probe after the SIGKILL of the end, and no
 // SIGKILL after it (measured on macOS). The probe delivers no signal. Claustrum's own,
 // not measured: its place after the reap, and no SIGKILL after a probe that finds the
-// group. A launcher, a group that the sweep killed and a shutdown get no probe.
+// group. A launcher, a group that the sweep killed and a shutdown get no probe. The
+// probe also goes after a refused SIGKILL of the end or a temp-root kill, after another
+// path took the claim, and with -keep-children before a shutdown.
 func (p *Proc) probesAfterStayKill() bool {
 	return p.cliGroupEnd && p.unheldKilled.Load() && !p.sweepKilledGroup.Load() && !p.shutdownBegan()
 }
