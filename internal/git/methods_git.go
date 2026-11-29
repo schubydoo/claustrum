@@ -752,11 +752,11 @@ func gitDefaultBranch(u gitUse, dir string) string {
 
 // removeNoGitRefusesLockCheck is true where git.worktree_remove of a worktree
 // folder that exists in an existing repository answers lockCheckRefusal with no
-// git. 87375cc7 and 13047a51 answer so on Windows with no git anywhere, and with a
-// git in the working folder alone, which counts as no git (lookGit, measured on
-// Windows). Nothing is removed. That no start test runs is claustrum's own, not
-// measured. Linux and macOS keep the text of the failed start test after the
-// words of the lock check.
+// git. 87375cc7 and 13047a51 answer so on Windows with no git anywhere (measured
+// on Windows). A git in the working folder alone that no absolute PATH entry names counts
+// as no git there (lookGit, measured on Windows). Nothing is removed. That no
+// start test runs is claustrum's own, not measured. Linux and macOS keep the text
+// of the failed start test after the words of the lock check.
 var removeNoGitRefusesLockCheck = runtime.GOOS == "windows"
 
 // statusNoGitRunsTest is true where git.status with no git on PATH also runs a

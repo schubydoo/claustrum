@@ -13,8 +13,9 @@ import (
 // gitCommand is exec.Command of git by its bare name, with a git in a session
 // folder passed over (sessiondirs.PickGit). Every git call of the git methods
 // starts through it or through gitCommandContext. A git that only the working
-// folder holds runs no call (passOverDotGit). With no git on the PATH of
-// the daemon it runs the git of the login-shell PATH (ShellPathGit).
+// folder holds, and that no absolute PATH entry names, runs no call (passOverDotGit). With
+// no git on the PATH of the daemon it runs the git of the login-shell PATH
+// (ShellPathGit).
 func gitCommand(args ...string) *exec.Cmd {
 	cmd := exec.Command("git", args...)
 	passOverDotGit(cmd)
@@ -33,13 +34,10 @@ func gitCommandContext(ctx context.Context, args ...string) *exec.Cmd {
 }
 
 // dotGitPassedOver is true where the lookup of git skips the daemon's working
-// folder. With a git.exe or a .cmd file named git there, each call runs the git of
-// a PATH folder, and the git in the working folder never runs. With no git in a
-// PATH folder, git counts as not found, and the git methods give their replies
-// with no git (87375cc7 and 13047a51, measured on Windows). Claustrum's own, not
-// measured: git.status with a PATH git, the pick of the first absolute folder among
-// several, a git in a relative PATH folder other than the working folder, and the
-// lookup of Go on Linux and macOS. A test sets it.
+// folder: each call runs the git of a PATH folder, and with none git counts as not
+// found. The measured rules and the cases of claustrum's own are in
+// docs/protocol/git-rules-calls.md, "The git in the working folder (Windows)". A
+// test sets it.
 var dotGitPassedOver = runtime.GOOS == "windows"
 
 // lookGit is exec.LookPath of git with the rule of dotGitPassedOver.

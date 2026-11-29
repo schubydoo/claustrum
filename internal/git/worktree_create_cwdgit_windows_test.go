@@ -73,7 +73,7 @@ func TestGitMethodsWithGitOnlyInTheWorkingFolderFindNoGit(t *testing.T) {
 
 // With a git in the working folder and the real git in a PATH folder, the calls
 // run the git of a PATH folder: the create makes the worktree and branch, and
-// git.info answers the repository. The git in the working folder never runs
+// git.info answers the repository. The git in the working folder does not run
 // (87375cc7 and 13047a51, measured on Windows). git.status there is claustrum's
 // own, not measured. Mutation: make
 // passOverDotGit return at once, and the create answers worktree_add_failed.
