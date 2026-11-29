@@ -108,7 +108,7 @@ type gitDirTrust struct {
 	goneEnvGitDir bool
 	// statFailed is true for the refusal of a git directory that the walk found
 	// and whose stat failed with an error of walkStatRefuses. A remove puts its
-	// text after a colon (87375cc7, measured on Windows).
+	// text after a colon (87375cc7, measured on Windows with "shadowDirOff":true for a junction to a UNC path).
 	statFailed bool
 }
 
@@ -1057,8 +1057,6 @@ func judgeStrayCommondir(g, cd string) (gitDirTrust, bool) {
 // walk-found G it is that of 87375cc7 (measured on Windows with "shadowDirOff":true for
 // a junction to a UNC path). Each other error, the Stat
 // of an entry, and the Lstat on macOS and Windows are claustrum's own, not measured.
-// On git.info, git.status and git.list_branches a G that the walk found and the daemon
-// cannot search is no repository first (readGitDirTrust).
 func unexaminedGitDir(err error) (gitDirTrust, bool) {
 	if err == nil || errors.Is(err, fs.ErrNotExist) {
 		return gitDirTrust{}, false

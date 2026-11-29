@@ -11,11 +11,11 @@ import (
 )
 
 // The stranded daemons of a pass on Linux. A stranded daemon is a daemon of ours whose
-// socket path no longer leads to it. 87375cc7 and 13047a51 end it with one SIGKILL
-// through a pid file descriptor. A process left in its group then gets SIGTERM through a
-// pid file descriptor, and SIGKILL through the same descriptor 3 s later if it still runs
-// (measured on Linux). The row had a daemon whose socket folder was gone and that held no
-// daemon.lock descriptor, and a member of its group that ignored SIGTERM. Both builds end
+// socket path no longer leads to it. 87375cc7 and 13047a51 end one whose socket
+// folder is gone and that holds no daemon.lock with one SIGKILL through a pid file
+// descriptor. A process left in its group then gets SIGTERM through a pid file
+// descriptor, and SIGKILL through the same descriptor 3 s later if it still runs
+// (measured on Linux). In the row a member of its group ignored SIGTERM. Both builds end
 // such a daemon from an age of 5 minutes: 300 s ended, 270 s spared (measured on Linux, not
 // finer than 30 s). Both builds spare a real daemon that still holds daemon.lock, with its
 // run folder or only rpc.sock gone (measured on Linux). Every other gate below is
