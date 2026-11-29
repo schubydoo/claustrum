@@ -1756,16 +1756,16 @@ func (p *Proc) waitReapAndDrain(wg *sync.WaitGroup, stdoutR, stderrR *os.File, g
 	// the kill handle of the direct child and the handle of its job. endRest emptied
 	// that job, so the close ends nothing.
 	p.group.Close()
-	// On Linux a child that exited on the first SIGTERM of the shutdown sweep logs its
-	// exited line, with "(shutdown)", or "(client)" if a plain process.kill reached it
-	// first (claustrum's own, not measured). One with only the group SIGKILL logs none, also
-	// with a lost temp folder (87375cc7 and 13047a51, measured on Linux). One that died
-	// by that SIGKILL after the SIGTERM logs none in most runs of both, and "(shutdown)"
-	// in some (a race, measured on Linux). On macOS one that the sweep ended logs almost
-	// none (4c111e86, measured on macOS). At a Linux shutdown a stream-json child whose
-	// temp-root end ran logs none (claustrum's own, not measured: 4c111e86 measured the
-	// temp-root rule with a plain child). Windows keeps the line (claustrum's own, not
-	// measured).
+	// On Linux a child that exited or died on the first SIGTERM of the shutdown sweep logs
+	// its exited line with "(shutdown)" (87375cc7 and 13047a51, measured on Linux). It
+	// logs "(client)" if a plain process.kill reached it first (claustrum's own, not
+	// measured). One with only the group SIGKILL, and one that died by it after the
+	// SIGTERM, log none in most runs of both builds and "(shutdown)" in some, a race
+	// (measured on Linux). claustrum logs none for both in every run (claustrum's own). On
+	// macOS one that the sweep ended logs almost none (4c111e86, measured on macOS). At a
+	// Linux shutdown a stream-json child whose temp-root end ran logs none (claustrum's
+	// own, not measured: 4c111e86 measured the temp-root rule with a plain child). Windows
+	// keeps the line (claustrum's own, not measured).
 	if !quiet {
 		logging.Infof(FmtProcExited, LogID(p.id), code, exitLogSuffix(sigName, killedBy))
 	}

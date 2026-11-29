@@ -131,8 +131,9 @@ func exitFrame(t *testing.T, frames <-chan ChildFrame) ChildFrame {
 }
 
 // TestShutdownEndedChildExitLine: a plain child that the shutdown sweep ends by the
-// group SIGKILL alone logs no exited line (87375cc7 and 13047a51, measured on Linux),
-// and a child that exited before the sweep keeps its line.
+// group SIGKILL alone logs no exited line in most runs of 87375cc7 and 13047a51, and
+// "(shutdown)" in some, a race (measured on Linux). claustrum logs none in every run
+// (claustrum's own). A child that exited before the sweep keeps its line.
 func TestShutdownEndedChildExitLine(t *testing.T) {
 	logs := captureLogBuf(t)
 	m := newTestProcManager(t)
@@ -376,11 +377,12 @@ func checkShutdownExitLine(t *testing.T, logs, line string, logged bool) {
 
 // TestShutdownExitQuietBySystem pins the switch of each system and both of its
 // values. On Linux a child that the shutdown sweep sent SIGTERM first and that
-// exited on it logs its exited line (87375cc7 and 13047a51, measured on Linux). One
+// exited or died on it logs its exited line (87375cc7 and 13047a51, measured on Linux). One
 // that died by the group SIGKILL logs none (most runs of 87375cc7 and 13047a51,
 // measured on Linux, and some log "(shutdown)", a race). On macOS it logs almost none
 // (4c111e86, measured on macOS). A sent temp_root SIGTERM drops the line on both
-// (4c111e86, measured on Linux, and macOS is claustrum's own).
+// (4c111e86, measured on Linux with a plain child, claustrum's own for a stream-json one
+// and on macOS).
 func TestShutdownExitQuietBySystem(t *testing.T) {
 	want := map[string]bool{"linux": false, "darwin": true}
 	if w, ok := want[runtime.GOOS]; ok && quietEveryShutdownExit != w {
