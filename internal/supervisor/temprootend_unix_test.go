@@ -275,6 +275,75 @@ func TestShutdownDuringLostTempRootEndLogsNoExitLine(t *testing.T) {
 	}
 }
 
+// TestShutdownExitLineOnlyAfterTheSweepTerm: at a shutdown only a child that the sweep
+// sends SIGTERM first, a stream-json one, logs its exited line. A plain child gets the
+// group SIGKILL alone and logs none. The temp-folder members change neither (87375cc7
+// and 13047a51, measured on Linux).
+func TestShutdownExitLineOnlyAfterTheSweepTerm(t *testing.T) {
+	for _, c := range []struct {
+		id    string
+		ask   TempRootAsk
+		mode  string
+		args  []string
+		asked bool
+	}{
+		{"plain", TempRootAsk{}, "ignore-term", nil, false},
+		{"plaintr", TempRootAsk{Folder: true, End: true}, "ignore-term", nil, false},
+		{"asked", TempRootAsk{}, "term-exit0", []string{"--output-format=stream-json"}, true},
+		{"askedtr", TempRootAsk{Folder: true, End: true}, "term-exit0", []string{"--output-format=stream-json"}, true},
+	} {
+		t.Run(c.id, func(t *testing.T) {
+			logs := captureLogBuf(t)
+			m := newTestProcManager(t)
+			t.Cleanup(m.KillAll)
+			conn, lines := rawLineConn(t)
+			spawnHelperTempRootID(t, m, conn, c.id, c.ask, c.mode, c.args...)
+			nextLine(t, lines, `"stream":"stdout"`, 20*time.Second)
+			if n := m.KillAllCount(); n != 1 {
+				t.Fatalf("the sweep ended %d children, want 1", n)
+			}
+			nextLine(t, lines, `"stream":"exit"`, 15*time.Second)
+			line := "[process.Manager] Process " + c.id + " exited with code -1, terminated by SIGKILL, asked to end by this daemon (shutdown)\n"
+			if c.asked {
+				line = "[process.Manager] Process " + c.id + " exited with code 0, asked to end by this daemon (shutdown)\n"
+			}
+			checkShutdownExitLine(t, logs.String(), line, c.asked)
+		})
+	}
+}
+
+// TestShutdownAfterTempRootTermLogsNoExitLine: a stream-json child ignores the SIGTERM
+// of its temp_root end, and then the shutdown sweep ends it. The sweep sends it SIGTERM
+// first, but the sent temp_root SIGTERM still drops the exited line (4c111e86,
+// measured on Linux with a plain child, and claustrum's own for a stream-json one).
+func TestShutdownAfterTempRootTermLogsNoExitLine(t *testing.T) {
+	logs := captureLogBuf(t)
+	m := newTestProcManager(t)
+	t.Cleanup(m.KillAll)
+	setTempRootEndGraceForTest(t, 20*time.Second)
+	sent := recordSignalsByProc(t)
+	c, lines := rawLineConn(t)
+	p, bound := spawnHelperTempRootID(t, m, c, "trsj", TempRootAsk{Folder: true, End: true}, "ignore-term", "--output-format=stream-json")
+	nextLine(t, lines, `"stream":"stdout"`, 20*time.Second)
+	end, _ := bound()
+	end()
+	for deadline := time.Now().Add(5 * time.Second); len(sent(p.cmd.Process)) == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no SIGTERM from the end")
+		}
+	}
+	if n := m.KillAllCount(); n != 1 {
+		t.Fatalf("the sweep ended %d children, want 1", n)
+	}
+	nextLine(t, lines, `"stream":"exit"`, 15*time.Second)
+	if got := sent(p.cmd.Process); len(got) < 2 || !slices.Equal(got[:2], []string{"TERM", "TERM"}) {
+		t.Errorf("signals %q, want the temp_root SIGTERM and then the sweep SIGTERM first", got)
+	}
+	if got := logs.String(); strings.Contains(got, "Process trsj exited") {
+		t.Errorf("log %q, want no exited line", got)
+	}
+}
+
 // TestTempRootEndGraceValue pins the wait after the SIGTERM at 3 s (4c111e86,
 // measured on macOS).
 func TestTempRootEndGraceValue(t *testing.T) {
