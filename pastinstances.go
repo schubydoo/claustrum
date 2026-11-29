@@ -43,7 +43,7 @@ func readPastInstancesAtStart(socket string) []rpc.PastInstance {
 // dropped 14, 43201, an at of 0 and a short, an upper-case and a non-hex id. They kept 15,
 // 43199, 43200 and an at of 1 (measured on Linux). The cap counts the good entries only,
 // and a file with no good entry gives no list (measured on Linux). With no list the member
-// is absent (claustrum's own: the row did not tell that from a null member).
+// is absent, not null (measured on Linux).
 //
 // Claustrum's own, not measured: a negative at and a longer id drop the entry. A member of
 // a wrong JSON type drops its entry. Keys match exactly.
