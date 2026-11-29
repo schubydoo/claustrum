@@ -933,7 +933,7 @@ func TestLinuxEndSendsNoKillAfterAClaim(t *testing.T) {
 }
 
 // TestLinuxEndClaimsAGroupThatAnotherEndKilled: after the unattended end killed the
-// group, the end takes the claim, so endAsked adds no SIGKILL.
+// group of a launcher, the end takes the claim, so endAsked adds no SIGKILL.
 func TestLinuxEndClaimsAGroupThatAnotherEndKilled(t *testing.T) {
 	sent := fakeLeftGroup(t, nil)
 	p := startExitedLeader(t, "lgother")

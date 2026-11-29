@@ -47,7 +47,11 @@ func (p *Proc) settleLeftGroupHeld(drained <-chan struct{}) time.Time {
 		return time.Time{}
 	}
 	seen := time.Now()
-	if p.tempRootKilled.Load() || p.unheldKilled.Load() {
+	if p.unheldKilled.Load() {
+		p.killAfterStayKill(pid)
+		return seen
+	}
+	if p.tempRootKilled.Load() {
 		p.groupKillClaimed.Store(true)
 		return seen
 	}
@@ -119,6 +123,28 @@ func (p *Proc) killAfterSweepKill(pid int) {
 	defer p.mu.Unlock()
 	p.groupKillClaimed.Store(true)
 	if p.keepsGroup || !p.leaderHeld {
+		return
+	}
+	p.heldGroupKilled = signalCheckedGroup(pid, syscall.SIGKILL) == nil
+}
+
+// killAfterStayKill runs after the unattended end sent its group SIGKILL to a child
+// that stayed at the SIGTERM. For a Claude Code child it sends one more group SIGKILL
+// at once, before the reap, while the zombie leader holds the group number. 13047a51
+// sends that second SIGKILL a few milliseconds after the first, right before the reap
+// (measured on Linux).
+// It takes the claim, so no later kill of the end goes. It logs no line. Claustrum's
+// own, not measured: none goes to a launcher or a leader with no own group. None goes
+// after a refused SIGKILL of the end, after the shutdown began or with -keep-children.
+// None goes after the temp-root end killed the group, or after another path, such as a
+// client KILL, took the claim.
+func (p *Proc) killAfterStayKill(pid int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	first := p.groupKillClaimed.takeFinal()
+	p.groupKillClaimed.Store(true)
+	if !first || !p.cliGroupEnd || p.unheldKillFailed || p.tempRootKilled.Load() || p.keepsGroup ||
+		p.shutdownBegan() || !groupMadeAtSpawn(pid) {
 		return
 	}
 	p.heldGroupKilled = signalCheckedGroup(pid, syscall.SIGKILL) == nil

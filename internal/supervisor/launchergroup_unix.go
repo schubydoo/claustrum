@@ -45,12 +45,23 @@ func (p *Proc) shutdownBegan() bool { return p.stopsBegan != nil && p.stopsBegan
 
 // groupAlreadyEnded is the test of the macOS end. The sweep, the temp-root end or the
 // unattended end already killed this group, or a shutdown runs with -keep-children.
-// This end then sends nothing (claustrum's own, not measured). A leader that exits
+// This end then sends no SIGKILL (claustrum's own, not measured), and at most the probe
+// of probesAfterStayKill. A leader that exits
 // after the shutdown began still gets the end (87375cc7, measured on macOS). It reads
 // atomics and takes no lock, so nothing waits between the reap and the kill.
 func (p *Proc) groupAlreadyEnded() bool {
 	return (p.keepsGroup && p.shutdownBegan()) || p.sweepKilledGroup.Load() ||
 		p.tempRootKilled.Load() || p.unheldKilled.Load()
+}
+
+// probesAfterStayKill reports the case of the probe kill(-pgid, 0) right after the reap
+// on macOS: the unattended end killed the group of a Claude Code child that stayed at
+// its SIGTERM. 13047a51 sends that probe a few milliseconds after the SIGKILL of the end, and no
+// SIGKILL after it (measured on macOS). The probe delivers no signal. Claustrum's own,
+// not measured: its place after the reap, and no SIGKILL after a probe that finds the
+// group. A launcher, a group that the sweep killed and a shutdown get no probe.
+func (p *Proc) probesAfterStayKill() bool {
+	return p.cliGroupEnd && p.unheldKilled.Load() && !p.sweepKilledGroup.Load() && !p.shutdownBegan()
 }
 
 // killHeldGroupAtStop sends the group SIGKILL of a shutdown, once, while the end on
@@ -83,6 +94,9 @@ func (p *Proc) settleLeftGroupReaped() {
 	p.leaderReapSeen.Store(true)
 	if p.groupAlreadyEnded() {
 		p.groupKillClaimed.Store(true)
+		if p.probesAfterStayKill() {
+			_ = signalCheckedGroup(p.cmd.Process.Pid, 0)
+		}
 		return
 	}
 	// One atomic claim, so no lock and no wait comes between the reap and the kill.
