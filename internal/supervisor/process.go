@@ -1743,7 +1743,7 @@ func (p *Proc) waitReapAndDrain(wg *sync.WaitGroup, stdoutR, stderrR *os.File, g
 	p.running = false
 	p.exitedAt = time.Now() // starts the procPruneAge clock
 	killedBy := p.killedBy
-	quiet := shutdownExitQuiet(p.endedByShutdown, p.tempRootTermed, quietEveryShutdownExit)
+	quiet := shutdownExitQuiet(p.endedByShutdown, ShutdownAsksEnd && p.askEnd, p.tempRootTermed, quietEveryShutdownExit)
 	p.mu.Unlock()
 	// Stop the stdin writer and wake it if it is parked on an empty queue; the
 	// child's stdin pipe is closed by cmd.Wait, so further writes would fail.
@@ -1756,12 +1756,14 @@ func (p *Proc) waitReapAndDrain(wg *sync.WaitGroup, stdoutR, stderrR *os.File, g
 	// that job, so the close ends nothing.
 	p.group.Close()
 	sigName := sysproc.ExitSignalName(err)
-	// On Linux only, a child that the shutdown sweep ended logs its exited line.
-	// 4c111e86 logs it with "(shutdown)", and its exit race loses some lines (measured
-	// on Linux). On macOS it logs almost none (4c111e86, measured on macOS). On Linux
-	// one whose temp-root end still ran logs none (4c111e86, measured on Linux). On
-	// macOS that case is claustrum's own, and quiet anyway. claustrum's own, not
-	// measured: Windows, and a stream-json child that the sweep sent SIGTERM.
+	// On Linux only a child that the shutdown sweep sent SIGTERM first logs its exited
+	// line, with "(shutdown)". A child that got only the group SIGKILL logs none, also
+	// with a lost temp folder (87375cc7 and 13047a51, measured on Linux). On macOS it
+	// logs almost none (4c111e86, measured on macOS). On Linux a stream-json child
+	// whose temp-root end ran logs none, and one that a plain process.kill reached
+	// before the shutdown logs "(client)" (claustrum's own, not measured: 4c111e86
+	// measured the temp-root rule with a plain child). Windows keeps the line
+	// (claustrum's own, not measured).
 	if !quiet {
 		logging.Infof(FmtProcExited, LogID(p.id), code, exitLogSuffix(sigName, killedBy))
 	}
@@ -1793,7 +1795,7 @@ func (p *Proc) waitReapAndDrain(wg *sync.WaitGroup, stdoutR, stderrR *os.File, g
 //
 // 89cb6289 printed no exited line in two other runs. c9125eb8 and 4c111e86 print
 // ", terminated by SIGKILL, asked to end by this daemon (shutdown)" in a spawn flood
-// (measured on Linux). claustrum prints it there (see waitReapAndDrain).
+// (measured on Linux).
 func exitLogSuffix(sigName, killedBy string) string {
 	suffix := ""
 	if sigName != "" {
@@ -1809,10 +1811,11 @@ func exitLogSuffix(sigName, killedBy string) string {
 
 // shutdownExitQuiet reports whether the exited line of a child is dropped. Only a
 // child that the shutdown sweep ended loses it, and only where quietShutdownExit
-// holds. Then a sent temp_root SIGTERM drops it, and so does quietAll, the switch of
-// the system (quietEveryShutdownExit).
-func shutdownExitQuiet(endedByShutdown, tempRootTermed, quietAll bool) bool {
-	return endedByShutdown && quietShutdownExit && (tempRootTermed || quietAll)
+// holds. Then it goes when askedFirst is false (argsAskEnd asks no SIGTERM first), after
+// a sent temp_root SIGTERM, and with quietAll, the switch of the system
+// (quietEveryShutdownExit).
+func shutdownExitQuiet(endedByShutdown, askedFirst, tempRootTermed, quietAll bool) bool {
+	return endedByShutdown && quietShutdownExit && (!askedFirst || tempRootTermed || quietAll)
 }
 
 func pumpStream(p *Proc, name string, r io.Reader) {

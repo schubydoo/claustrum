@@ -71,8 +71,8 @@ func TestExitLineAfterClientKill(t *testing.T) {
 // TestShutdownSweepRelabelsAWaitingKill pins the label of a child whose kill still
 // waits when the shutdown sweep ends it: killedBy and the exit frame say shutdown,
 // not client (an older build, measured on Linux in the log). The child ignores TERM,
-// so the killAndWait waits. On Linux a child that the shutdown ends logs its exited
-// line with "(shutdown)", as c9125eb8 and 4c111e86 do. On macOS 4c111e86 logs almost none.
+// so the killAndWait waits. The sweep sends it only the group SIGKILL, so it logs no
+// exited line (claustrum's own, by the rule of a plain child at a shutdown).
 func TestShutdownSweepRelabelsAWaitingKill(t *testing.T) {
 	logs := captureLogBuf(t)
 	m := newTestProcManager(t)
@@ -111,7 +111,7 @@ func TestShutdownSweepRelabelsAWaitingKill(t *testing.T) {
 		t.Errorf("killedBy of the exit frame = %q, want %q", got.KilledBy, "shutdown")
 	}
 	<-done
-	checkShutdownExitLine(t, logs.String(), "[process.Manager] Process c1 exited with code -1, terminated by SIGKILL, asked to end by this daemon (shutdown)\n")
+	checkShutdownExitLine(t, logs.String(), "[process.Manager] Process c1 exited with code -1, terminated by SIGKILL, asked to end by this daemon (shutdown)\n", false)
 }
 
 // exitFrame reads frames until the exit frame and returns it.
@@ -130,11 +130,10 @@ func exitFrame(t *testing.T, frames <-chan ChildFrame) ChildFrame {
 	}
 }
 
-// TestShutdownEndedChildLogsExitLine: on Linux a child that the shutdown sweep ends logs its
-// exited line with "(shutdown)", and a child that exited before the sweep keeps its
-// line. c9125eb8 and 4c111e86 log it in a spawn flood (measured on Linux). On macOS
-// 4c111e86 logs almost none (measured on macOS).
-func TestShutdownEndedChildLogsExitLine(t *testing.T) {
+// TestShutdownEndedChildExitLine: a plain child that the shutdown sweep ends by the
+// group SIGKILL alone logs no exited line (87375cc7 and 13047a51, measured on Linux),
+// and a child that exited before the sweep keeps its line.
+func TestShutdownEndedChildExitLine(t *testing.T) {
 	logs := captureLogBuf(t)
 	m := newTestProcManager(t)
 	t.Cleanup(m.KillAll)
@@ -165,7 +164,7 @@ func TestShutdownEndedChildLogsExitLine(t *testing.T) {
 	if want := "[process.Manager] Process early exited with code 0\n"; !strings.Contains(logs.String(), want) {
 		t.Errorf("log = %q\nwant it to hold %q", logs.String(), want)
 	}
-	checkShutdownExitLine(t, logs.String(), "[process.Manager] Process sweep-en… exited with code -1, terminated by SIGKILL, asked to end by this daemon (shutdown)\n")
+	checkShutdownExitLine(t, logs.String(), "[process.Manager] Process sweep-en… exited with code -1, terminated by SIGKILL, asked to end by this daemon (shutdown)\n", false)
 }
 
 // TestShutdownSweepRelabelsWhenOneOfTwoWaitsEnded: two killAndWait calls wait on one
@@ -212,8 +211,8 @@ func TestShutdownSweepRelabelsWhenOneOfTwoWaitsEnded(t *testing.T) {
 
 // TestShutdownSweepKeepsReasonOfPlainKill pins a plain process.kill on a child that
 // ignores TERM: nothing waits, so the shutdown sweep keeps "client" in the exit frame
-// (claustrum's own, not measured). The sweep ended the child, so on Linux it logs its
-// exited line with "(client)", and on macOS none (claustrum's own, not measured).
+// (claustrum's own, not measured). The sweep sends it only the group SIGKILL, so it
+// logs no exited line (claustrum's own, by the rule of a plain child at a shutdown).
 func TestShutdownSweepKeepsReasonOfPlainKill(t *testing.T) {
 	logs := captureLogBuf(t)
 	m := newTestProcManager(t)
@@ -243,7 +242,7 @@ func TestShutdownSweepKeepsReasonOfPlainKill(t *testing.T) {
 	if got := exitFrame(t, frames); got.KilledBy != "client" {
 		t.Errorf("killedBy of the exit frame = %q, want %q", got.KilledBy, "client")
 	}
-	checkShutdownExitLine(t, logs.String(), "[process.Manager] Process c1 exited with code -1, terminated by SIGKILL, asked to end by this daemon (client)\n")
+	checkShutdownExitLine(t, logs.String(), "[process.Manager] Process c1 exited with code -1, terminated by SIGKILL, asked to end by this daemon (client)\n", false)
 }
 
 // TestExitLineAfterOutsideSIGKILL pins the exited line of a child that a signal from
@@ -359,11 +358,12 @@ func TestTrampolineStartFailureDirectStartRuns(t *testing.T) {
 }
 
 // checkShutdownExitLine asks for the exited line of a child that the shutdown sweep
-// ended where quietEveryShutdownExit is off (Linux), and for no exited line of that
-// child where it is on (macOS).
-func checkShutdownExitLine(t *testing.T, logs, line string) {
+// sent SIGTERM first (askedFirst) where quietEveryShutdownExit is off (Linux). It asks
+// for no exited line of a child that got only the group SIGKILL, and for none where
+// quietEveryShutdownExit is on (macOS).
+func checkShutdownExitLine(t *testing.T, logs, line string, askedFirst bool) {
 	t.Helper()
-	if quietEveryShutdownExit {
+	if quietEveryShutdownExit || !askedFirst {
 		if head, _, _ := strings.Cut(line, " exited "); strings.Contains(logs, head+" exited") {
 			t.Errorf("log = %q\nwant no exited line of %q", logs, head)
 		}
@@ -375,27 +375,29 @@ func checkShutdownExitLine(t *testing.T, logs, line string) {
 }
 
 // TestShutdownExitQuietBySystem pins the switch of each system and both of its
-// values. On Linux a child that the shutdown sweep ended logs its exited line
-// (c9125eb8 and 4c111e86, measured on Linux). On macOS it logs almost none (4c111e86,
-// measured on macOS). A sent temp_root SIGTERM drops the line on both (4c111e86,
-// measured on Linux, and macOS is claustrum's own).
+// values. On Linux only a child that the shutdown sweep sent SIGTERM first logs its
+// exited line (87375cc7 and 13047a51, measured on Linux). On macOS it logs almost none
+// (4c111e86, measured on macOS). A sent temp_root SIGTERM drops the line on both
+// (4c111e86, measured on Linux, and macOS is claustrum's own).
 func TestShutdownExitQuietBySystem(t *testing.T) {
 	want := map[string]bool{"linux": false, "darwin": true}
 	if w, ok := want[runtime.GOOS]; ok && quietEveryShutdownExit != w {
 		t.Errorf("quietEveryShutdownExit on %s = %v, want %v", runtime.GOOS, quietEveryShutdownExit, w)
 	}
 	for _, c := range []struct {
-		ended, tempRoot, quietAll, want bool
+		ended, askedFirst, tempRoot, quietAll, want bool
 	}{
-		{false, false, true, false},
-		{false, true, true, false},
-		{true, false, false, false},
-		{true, false, true, true},
-		{true, true, false, true},
-		{true, true, true, true},
+		{false, false, false, true, false},
+		{false, false, true, true, false},
+		{false, true, false, false, false},
+		{true, false, false, false, true},
+		{true, true, false, false, false},
+		{true, true, false, true, true},
+		{true, true, true, false, true},
+		{true, true, true, true, true},
 	} {
-		if got := shutdownExitQuiet(c.ended, c.tempRoot, c.quietAll); got != c.want {
-			t.Errorf("shutdownExitQuiet(%v, %v, %v) = %v, want %v", c.ended, c.tempRoot, c.quietAll, got, c.want)
+		if got := shutdownExitQuiet(c.ended, c.askedFirst, c.tempRoot, c.quietAll); got != c.want {
+			t.Errorf("shutdownExitQuiet(%v, %v, %v, %v) = %v, want %v", c.ended, c.askedFirst, c.tempRoot, c.quietAll, got, c.want)
 		}
 	}
 }
