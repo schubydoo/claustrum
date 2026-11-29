@@ -36,14 +36,15 @@ func DropMarkerEnv(env []string) []string {
 //
 // The bytes are the errno of the failed exec in execErrnoLen bytes, then the error text
 // (execChildErrorBytes). The text is the whole Error() of the result. A shorter message
-// is all text (from the code).
+// is all text, and so is one whose first byte is not 0: an errno is far below 2^24, so
+// that message comes from an older trampoline that wrote the text only (from the code).
 func ReadExecChildError(r *os.File) error {
 	defer r.Close()
 	b, _ := io.ReadAll(r)
 	if len(b) == 0 {
 		return nil
 	}
-	if len(b) < execErrnoLen {
+	if len(b) < execErrnoLen || b[0] != 0 {
 		return errors.New(string(b))
 	}
 	errno := syscall.Errno(binary.BigEndian.Uint32(b[:execErrnoLen]))

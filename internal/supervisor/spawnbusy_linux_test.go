@@ -77,3 +77,23 @@ func TestReadExecChildErrorKeepsErrno(t *testing.T) {
 		}
 	}
 }
+
+// TestReadExecChildErrorReadsOldText pins the text-only message of an older trampoline:
+// its first byte is not 0, so the reader keeps the whole text and drops no bytes.
+// Mutation: in ReadExecChildError, drop the first-byte test; the text then loses "fork".
+func TestReadExecChildErrorReadsOldText(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const text = "fork/exec /x: no such file or directory"
+	_, _ = w.Write([]byte(text))
+	_ = w.Close()
+	got := ReadExecChildError(r)
+	if got == nil || got.Error() != text {
+		t.Fatalf("error = %v, want %q", got, text)
+	}
+	if r := ReasonForSpawnError(got, ""); r.Reason != "not_found" {
+		t.Errorf("reason = %q, want not_found", r.Reason)
+	}
+}
