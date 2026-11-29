@@ -61,7 +61,7 @@ func (p *Proc) groupAlreadyEnded() bool {
 // not measured: its place after the reap, and no SIGKILL after a probe that finds the
 // group. A launcher, a group that the sweep killed and a shutdown get no probe. The
 // probe also goes after a refused SIGKILL of the end or a temp-root kill, after another
-// path took the claim, and with -keep-children before a shutdown.
+// path took the claim, and with -keep-children before a shutdown (claustrum's own).
 func (p *Proc) probesAfterStayKill() bool {
 	return p.cliGroupEnd && p.unheldKilled.Load() && !p.sweepKilledGroup.Load() && !p.shutdownBegan()
 }
