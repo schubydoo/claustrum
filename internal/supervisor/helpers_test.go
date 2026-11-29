@@ -129,6 +129,10 @@ func runHelper(mode string, args []string) int {
 		ignoreSigterm()
 		fmt.Print("ready\n")
 		time.Sleep(60 * time.Second)
+	case "ready-linger":
+		// Keep the default SIGTERM disposition, announce readiness on stdout and linger.
+		fmt.Print("ready\n")
+		time.Sleep(60 * time.Second)
 	case "ignore-hup":
 		// Ignore SIGHUP (Unix), then announce readiness on stdout and linger.
 		ignoreSighup()

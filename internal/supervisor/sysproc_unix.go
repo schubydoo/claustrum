@@ -36,7 +36,7 @@ func ResumeChild(*os.Process, *syscall.SysProcAttr) error { return nil }
 
 // quietShutdownExit lets shutdownExitQuiet drop the exited line of a child that the
 // shutdown sweep ended. Measured on macOS, and on Linux for a child that got only the
-// group SIGKILL or a temp-root end.
+// group SIGKILL, died by it after the sweep SIGTERM (most runs), or had a temp-root end.
 const quietShutdownExit = true
 
 // childJobsAtStart gives JobsOff and no start test, and it logs no line: Linux and
