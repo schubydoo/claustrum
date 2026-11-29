@@ -140,6 +140,9 @@ func TestPassSparesTheseDaemons(t *testing.T) {
 		{"it holds a daemon.lock open", func(t *testing.T, f *hcPassFix) {
 			f.link(d, "fd/7", filepath.Join(f.runRoot, "moved", runDirLockName))
 		}},
+		{"its run folder is gone and it still holds daemon.lock", func(t *testing.T, f *hcPassFix) {
+			f.link(d, "fd/7", filepath.Join(f.runRoot, "gone", runDirLockName)+" (deleted)")
+		}},
 		{"its descriptors cannot be read", func(t *testing.T, f *hcPassFix) {
 			if err := os.RemoveAll(filepath.Join(f.proot, fmt.Sprint(d), "fd")); err != nil {
 				t.Fatal(err)
