@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -44,9 +45,11 @@ func newPlaceFixture(t *testing.T) placeFixture {
 	}
 	oldExe, oldUID, oldTop := placeExePath, placeOwnerUID, placeWalkTop
 	oldFS, oldCaps, oldLogin := placeFileSystem, placeHasCaps, placeLoginUID
+	oldStat, oldOpen := placeStatEntry, placeOpenEntry
 	t.Cleanup(func() {
 		placeExePath, placeOwnerUID, placeWalkTop = oldExe, oldUID, oldTop
 		placeFileSystem, placeHasCaps, placeLoginUID = oldFS, oldCaps, oldLogin
+		placeStatEntry, placeOpenEntry = oldStat, oldOpen
 	})
 	placeExePath = f.file
 	placeOwnerUID = uint32(os.Getuid())
@@ -205,13 +208,13 @@ func (o ownerInfo) Sys() any {
 
 // TestCheckPlaceLinuxStalled pins the bound of the whole check: a check past
 // it is refused with the stalled text, also when it passes later, and the
-// gate exits only after the check returned.
+// gate exits at the bound while the stalled call still waits.
 func TestCheckPlaceLinuxStalled(t *testing.T) {
 	f := newPlaceFixture(t)
 	oldBound := placeCheckBound
 	t.Cleanup(func() { placeCheckBound = oldBound })
 	placeCheckBound = 50 * time.Millisecond
-	release, _, returned := stallPlaceCheck(t, f.srvDir)
+	_, entered, returned := stallPlaceCheck(t, f.srvDir)
 	stubOsExit(t)
 	lines := make(chan string, 1)
 	exitDone := make(chan int, 1)
@@ -232,17 +235,12 @@ func TestCheckPlaceLinuxStalled(t *testing.T) {
 	}
 	select {
 	case code := <-exitDone:
-		t.Fatalf("exit %d before the stalled check returned", code)
-	case <-time.After(100 * time.Millisecond):
-	}
-	release()
-	select {
-	case code := <-exitDone:
-		if code != placeRefusedExit || !returned.Load() {
-			t.Errorf("exit %d, check returned %v, want %d after the return", code, returned.Load(), placeRefusedExit)
+		<-entered
+		if code != placeRefusedExit || returned.Load() {
+			t.Errorf("exit %d, check returned %v, want %d before the return", code, returned.Load(), placeRefusedExit)
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("no exit after the stalled check returned")
+		t.Fatal("no exit within 10 s of the line, while the stalled call waits")
 	}
 }
 
@@ -415,6 +413,29 @@ func TestCheckPlaceLinuxUnreadable(t *testing.T) {
 		"`"+f.srvDir+"`, on the way to the helper, cannot be checked: permission denied")
 }
 
+// TestCheckPlaceLinuxFailedOpen pins that an error of placeOpenEntry gives the
+// cannot_tell text of claustrum's own.
+func TestCheckPlaceLinuxFailedOpen(t *testing.T) {
+	f := newPlaceFixture(t)
+	placeOpenEntry = func(p string) error {
+		if p == f.srvDir {
+			return &fs.PathError{Op: "fstat", Path: p, Err: errors.New("boom")}
+		}
+		return nil
+	}
+	wantPlaceDenial(t, examinePlace(f.file, placeTestVersion), "cannot_tell", f.file, "`"+f.srvDir+"`, on the way to the helper, cannot be checked: boom")
+}
+
+// TestReadPlaceHandleBadHandle pins that the first failed call on the handle
+// ends the reads and names its call.
+func TestReadPlaceHandleBadHandle(t *testing.T) {
+	err := readPlaceHandle("p", -1)
+	var pe *fs.PathError
+	if !errors.As(err, &pe) || pe.Op != "fcntl" || pe.Path != "p" || !errors.Is(err, unix.EBADF) {
+		t.Errorf("bad handle: %v, want an fcntl EBADF error", err)
+	}
+}
+
 // noOwnerInfo is a FileInfo whose Sys gives no owner.
 type noOwnerInfo struct{ os.FileInfo }
 
@@ -448,7 +469,9 @@ func TestCheckPlaceLinuxGoodPlaceRuns(t *testing.T) {
 
 // stallPlaceCheck makes the statfs of stalled block until the test calls
 // release. entered closes when that call begins to wait, and returned turns
-// true when it returns.
+// true when it returns. The released call fails, so the walk ends with no
+// more seam call. The cleanup releases it and waits for that end, before the
+// cleanup of the fixture puts the seams back.
 func stallPlaceCheck(t *testing.T, stalled string) (release func(), entered <-chan struct{}, returned *atomic.Bool) {
 	t.Helper()
 	gate := make(chan struct{})
@@ -456,12 +479,26 @@ func stallPlaceCheck(t *testing.T, stalled string) (release func(), entered <-ch
 	returned = new(atomic.Bool)
 	var once, inOnce sync.Once
 	release = func() { once.Do(func() { close(gate) }) }
-	t.Cleanup(release)
+	t.Cleanup(func() {
+		release()
+		select {
+		case <-in:
+		default:
+			return
+		}
+		for deadline := time.Now().Add(10 * time.Second); !returned.Load(); time.Sleep(time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Error("the stalled call did not return within 10 s of its release")
+				return
+			}
+		}
+	})
 	placeFileSystem = func(p string) (string, error) {
 		if p == stalled {
 			inOnce.Do(func() { close(in) })
 			<-gate
 			returned.Store(true)
+			return "", errors.New("released")
 		}
 		return "", nil
 	}
@@ -469,7 +506,7 @@ func stallPlaceCheck(t *testing.T, stalled string) (release func(), entered <-ch
 }
 
 // TestCheckPlaceLinuxStalledModes pins that -check-place and -probe-cli print
-// the stalled line and end only after the stalled check returned.
+// the stalled line and end at the bound, while the stalled call still waits.
 func TestCheckPlaceLinuxStalledModes(t *testing.T) {
 	f := newPlaceFixture(t)
 	oldBound := placeCheckBound
@@ -480,17 +517,12 @@ func TestCheckPlaceLinuxStalledModes(t *testing.T) {
 	line := "claustrum: refusing to run (cannot_tell) from " + f.file + ": " + stalledText + "\n"
 	for _, args := range [][]string{{"-check-place"}, {"-probe-cli", filepath.Join(f.top, "none")}} {
 		release, entered, returned := stallPlaceCheck(t, f.srvDir)
-		// The release comes well after the stall began and the bound passed,
-		// so an end before the return of the check shows as returned false.
-		go func() {
-			<-entered
-			time.Sleep(300 * time.Millisecond)
-			release()
-		}()
 		code, exited, out, errText := runMainOut(t, args...)
-		if !returned.Load() {
-			t.Errorf("%v ended before the stalled check returned", args)
+		<-entered
+		if returned.Load() {
+			t.Errorf("%v waited for the stalled call", args)
 		}
+		release()
 		if errText != line {
 			t.Errorf("%v: stderr %q, want %q", args, errText, line)
 		}
@@ -500,5 +532,113 @@ func TestCheckPlaceLinuxStalledModes(t *testing.T) {
 		if args[0] == "-probe-cli" && (exited || out != "__CLI_BAD__\n") {
 			t.Errorf("-probe-cli: exit %d, %v, stdout %q, want a return and __CLI_BAD__", code, exited, out)
 		}
+	}
+}
+
+// recordPlaceCalls points the stat, statfs and open seams of the walk at
+// recorders, with a FUSE answer for fuseAt. Each call first waits for delay.
+func recordPlaceCalls(t *testing.T, fuseAt string, delay time.Duration) func() []string {
+	t.Helper()
+	var mu sync.Mutex
+	var calls []string
+	note := func(op, p string) {
+		time.Sleep(delay)
+		mu.Lock()
+		calls = append(calls, op+" "+p)
+		mu.Unlock()
+	}
+	stat, open := placeStatEntry, placeOpenEntry
+	placeStatEntry = func(p string) (os.FileInfo, error) { note("stat", p); return stat(p) }
+	placeFileSystem = func(p string) (string, error) {
+		note("statfs", p)
+		if p == fuseAt {
+			return "fuse", nil
+		}
+		return "", nil
+	}
+	placeOpenEntry = func(p string) error { note("open", p); return open(p) }
+	return func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), calls...)
+	}
+}
+
+// TestCheckPlaceLinuxCallOrder pins the calls on each folder of the walk, as
+// 13047a51 makes them (measured on Linux): the stat, the statfs, then the
+// open with the calls on its handle. A FUSE entry gets all of them, and no entry below it
+// gets any.
+func TestCheckPlaceLinuxCallOrder(t *testing.T) {
+	f := newPlaceFixture(t)
+	calls := recordPlaceCalls(t, f.srvDir, 0)
+	r := examinePlace(f.file, placeTestVersion)
+	if r == nil || r.kind != "cannot_tell" {
+		t.Fatalf("got %+v, want the FUSE refusal", r)
+	}
+	var want []string
+	for _, p := range []string{f.top, filepath.Join(f.top, "a"), f.srvDir} {
+		want = append(want, "stat "+p, "statfs "+p, "open "+p)
+	}
+	if got := calls(); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("calls\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestCheckPlaceLinuxBoundAddsStalls pins that the bound counts the stalls of
+// all calls together: three calls on a FUSE root, each well under the bound,
+// give the stalled text (measured on Linux: three calls of 3 s, 8 s bound).
+func TestCheckPlaceLinuxBoundAddsStalls(t *testing.T) {
+	f := newPlaceFixture(t)
+	oldBound := placeCheckBound
+	t.Cleanup(func() { placeCheckBound = oldBound })
+	// Three calls of 400 ms pass the 1 s bound by 200 ms, and two calls stay
+	// 200 ms under it, so a delay of under 200 ms cannot flip the result.
+	placeCheckBound = 1000 * time.Millisecond
+	calls := recordPlaceCalls(t, f.top, 400*time.Millisecond)
+	r := examineRunFrom(f.file, placeTestVersion)
+	wantPlaceDenial(t, r, "cannot_tell", f.file, stalledText)
+	// The walk goes on after the answer. Wait for its last call, so the
+	// cleanup of the fixture puts no seam back while the walk reads it.
+	for deadline := time.Now().Add(10 * time.Second); len(calls()) < 3; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("calls %v, want 3 within 10 s", calls())
+		}
+	}
+}
+
+// TestPlaceStatEntryReal pins that the stat of the walk follows no link.
+func TestPlaceStatEntryReal(t *testing.T) {
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink("gone", link); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := placeStatEntry(link)
+	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("stat of a link: %v, %v, want the link itself", fi, err)
+	}
+}
+
+// TestPlaceOpenEntryReal runs the real open and its handle calls: a dangling link
+// opens as a link, a file of mode 0 opens as a path, and a missing path
+// gives an error.
+func TestPlaceOpenEntryReal(t *testing.T) {
+	dir := t.TempDir()
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink("gone", link); err != nil {
+		t.Fatal(err)
+	}
+	if err := placeOpenEntry(link); err != nil {
+		t.Errorf("open of a dangling link: %v", err)
+	}
+	if err := placeOpenEntry(filepath.Join(dir, "missing")); err == nil {
+		t.Error("a missing path gave no error")
+	}
+	skipIfRoot(t)
+	shut := filepath.Join(dir, "shut")
+	if err := os.WriteFile(shut, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := placeOpenEntry(shut); err != nil {
+		t.Errorf("open of a file of mode 0: %v", err)
 	}
 }
