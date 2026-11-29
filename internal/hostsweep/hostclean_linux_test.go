@@ -522,13 +522,17 @@ func TestTidyKeepsADirThatCameBackAfterTheProbes(t *testing.T) {
 func hcSeamSignals(t *testing.T, root string) (single, group *[]int) {
 	t.Helper()
 	var s, g []int
-	oldSig, oldGrp, oldClock, oldSleep := hcHoldPid, procinfo.KillGroupForTest(), hcClock, hcSleep
-	t.Cleanup(func() { procinfo.SetKillGroupForTest(oldGrp); hcHoldPid, hcClock, hcSleep = oldSig, oldClock, oldSleep })
+	oldSig, oldGrp, oldClock, oldSleep, oldHeld := hcHoldPid, procinfo.KillGroupForTest(), hcClock, hcSleep, hcHoldStranded
+	t.Cleanup(func() {
+		procinfo.SetKillGroupForTest(oldGrp)
+		hcHoldPid, hcClock, hcSleep, hcHoldStranded = oldSig, oldClock, oldSleep, oldHeld
+	})
 	now := time.Unix(2_000_000, 0)
 	hcClock = func() time.Time { return now }
 	hcSleep = func(d time.Duration) { now = now.Add(d) }
 	die := func(pid int) { _ = os.RemoveAll(filepath.Join(root, strconv.Itoa(pid))) }
 	hcHoldPid = holdWith(func(pid int, sig syscall.Signal) error { s = append(s, pid); die(pid); return nil })
+	hcHoldStranded = holdByFDWith(func(pid int, sig syscall.Signal) error { s = append(s, pid); die(pid); return nil })
 	procinfo.SetKillGroupForTest(func(pid int, sig syscall.Signal) error {
 		if sig == 0 { // hcGroupExists probe: the group exists iff its leader pid is still present
 			if _, err := os.Stat(filepath.Join(root, strconv.Itoa(pid))); err != nil {
@@ -547,9 +551,9 @@ func TestSummaryString(t *testing.T) {
 	if (hcSummary{}).String() != "nothing to do" {
 		t.Errorf("empty summary = %q, want %q", hcSummary{}.String(), "nothing to do")
 	}
-	// The stranded-daemon part keeps its text with zeros: the cleaner ends no stranded daemon.
-	s := hcSummary{orphanSignalled: 2, runDirsRemoved: 1}
-	want := "stranded daemons signalled 0 (ended 0, survived 0) plus 0 process(es)/group(s) they left behind; orphaned Claude Code groups signalled 2 (survived 0); abandoned daemons retired 0; dead run dirs removed 1; candidates left undecided 0"
+	// The counts of the stranded step, as in the 87375cc7 and 13047a51 rows on Linux.
+	s := hcSummary{strandedSignalled: 3, strandedEnded: 2, strandedSurvived: 1, strandedLeftover: 4, orphanSignalled: 2, runDirsRemoved: 1}
+	want := "stranded daemons signalled 3 (ended 2, survived 1) plus 4 process(es)/group(s) they left behind; orphaned Claude Code groups signalled 2 (survived 0); abandoned daemons retired 0; dead run dirs removed 1; candidates left undecided 0"
 	if s.String() != want {
 		t.Errorf("summary = %q, want %q", s.String(), want)
 	}
@@ -1221,7 +1225,7 @@ func TestEndGroupsTwoPhaseReapsDyingLeaderGroup(t *testing.T) {
 // deployed-daemon check runs and a differing exe root is added.
 func TestDeriveRoots(t *testing.T) {
 	// Socket only.
-	r, err := deriveRoots("/opt/claude/run/c0ffee01/rpc.sock", "", false)
+	r, err := deriveRoots("/opt/claude/run/c0ffee01/rpc.sock", "", false, "")
 	if err != nil {
 		t.Fatalf("valid socket: %v", err)
 	}
@@ -1233,16 +1237,16 @@ func TestDeriveRoots(t *testing.T) {
 	}
 
 	// Bad basename.
-	if _, err := deriveRoots("/opt/claude/run/c0ffee01/other.sock", "", false); err == nil {
+	if _, err := deriveRoots("/opt/claude/run/c0ffee01/other.sock", "", false, ""); err == nil {
 		t.Error("bad socket basename accepted")
 	}
 	// Grandparent is not "run".
-	if _, err := deriveRoots("/opt/claude/xrun/c0ffee01/rpc.sock", "", false); err == nil {
+	if _, err := deriveRoots("/opt/claude/xrun/c0ffee01/rpc.sock", "", false, ""); err == nil {
 		t.Error("non-run grandparent accepted")
 	}
 
 	// With a deployed daemon exe under the SAME root.
-	r, err = deriveRoots("/opt/claude/run/c0ffee01/rpc.sock", "/opt/claude/srv/abc123/server", true)
+	r, err = deriveRoots("/opt/claude/run/c0ffee01/rpc.sock", "/opt/claude/srv/abc123/server", true, "")
 	if err != nil {
 		t.Fatalf("valid exe: %v", err)
 	}
@@ -1254,12 +1258,12 @@ func TestDeriveRoots(t *testing.T) {
 	}
 
 	// Exe under the srv of ANOTHER root -> refused. Its root is never added.
-	if r, err := deriveRoots("/opt/claude/run/c0ffee01/rpc.sock", "/home/u/.claude/srv/abc123/server", true); err == nil {
+	if r, err := deriveRoots("/opt/claude/run/c0ffee01/rpc.sock", "/home/u/.claude/srv/abc123/server", true, ""); err == nil {
 		t.Errorf("an executable under another root was accepted, roots = %v", r.roots)
 	}
 
 	// Exe that is not a deployed daemon (not under srv) -> error.
-	if _, err := deriveRoots("/opt/claude/run/c0ffee01/rpc.sock", "/usr/bin/evil", true); err == nil {
+	if _, err := deriveRoots("/opt/claude/run/c0ffee01/rpc.sock", "/usr/bin/evil", true, ""); err == nil {
 		t.Error("non-deployed executable accepted")
 	}
 }

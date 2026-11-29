@@ -503,6 +503,15 @@ var hcLockUnreadState = hcLockUnexamined
 // stopped daemon there is not measured, so the retire is as before.
 var hcStoppedIsUninspected = false
 
+// hcPlaceRoots is false on darwin: a place gives no extra root. The place check refuses
+// every place on macOS, and the macOS reference with a place root is not measured.
+var hcPlaceRoots = false
+
+// endStranded is the stranded step of a pass, which sends nothing on darwin. On macOS
+// 87375cc7 and 13047a51 sent no signal to a stopped daemon whose socket was gone, and the
+// summary read "stranded daemons signalled 0" (measured). A running one is not measured.
+func (c *hostCleaner) endStranded([]hcTracked, bool, *hcSummary) {}
+
 // hcLockHeldAt reports whether a live process holds path open (its run-dir lock). darwin has no
 // /proc/locks, so it asks lsof whether any process has the path open. fi is unused on darwin.
 //

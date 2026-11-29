@@ -82,6 +82,18 @@ type hcPassFix struct {
 	dial    func(addr string) (net.Conn, error)
 	single  []int // single-pid signals
 	group   []int // group signals
+	// held has each signal through the pid file descriptor of the stranded step, in order.
+	// A pid in keepOnTerm lives on after its SIGTERM.
+	held       []hcSent
+	keepOnTerm map[int]bool
+	keepAlive  map[int]bool // a pid here lives on after any signal of the stranded step
+}
+
+// hcSent is one signal through a seam: the pid, the signal and the clock at the send.
+type hcSent struct {
+	pid int
+	sig syscall.Signal
+	at  time.Time
 }
 
 // hcFixtureOwnDial bounds the dial of the own socket of the fixture. It is a test bound,
@@ -115,11 +127,11 @@ func hcNewPassFixture(t *testing.T) *hcPassFix {
 	}()
 
 	oldDial, oldUID, oldClock, oldSleep := hcDial, hcGetuid, hcClock, hcSleep
-	oldSig, oldGrp, oldRen, oldRm := hcHoldPid, procinfo.KillGroupForTest(), hcRename, hcRemoveAll
+	oldSig, oldGrp, oldRen, oldRm, oldHeld := hcHoldPid, procinfo.KillGroupForTest(), hcRename, hcRemoveAll, hcHoldStranded
 	t.Cleanup(func() {
 		hcDial, hcGetuid, hcClock, hcSleep = oldDial, oldUID, oldClock, oldSleep
 		procinfo.SetKillGroupForTest(oldGrp)
-		hcHoldPid, hcRename, hcRemoveAll = oldSig, oldRen, oldRm
+		hcHoldPid, hcRename, hcRemoveAll, hcHoldStranded = oldSig, oldRen, oldRm, oldHeld
 	})
 	hcGetuid = func() int { return f.uid }
 	now := time.Now()
@@ -127,6 +139,17 @@ func hcNewPassFixture(t *testing.T) *hcPassFix {
 	hcSleep = func(d time.Duration) { now = now.Add(d) }
 	die := func(pid int) { _ = os.RemoveAll(filepath.Join(f.proot, strconv.Itoa(pid))) }
 	hcHoldPid = holdWith(func(pid int, _ syscall.Signal) error { f.single = append(f.single, pid); die(pid); return nil })
+	f.keepOnTerm, f.keepAlive = map[int]bool{}, map[int]bool{}
+	hcHoldStranded = holdByFDWith(func(pid int, sig syscall.Signal) error {
+		f.held = append(f.held, hcSent{pid: pid, sig: sig, at: now})
+		if f.keepAlive[pid] {
+			return nil
+		}
+		if sig == syscall.SIGKILL || !f.keepOnTerm[pid] {
+			die(pid)
+		}
+		return nil
+	})
 	procinfo.SetKillGroupForTest(func(pid int, sig syscall.Signal) error {
 		if sig == 0 {
 			if _, err := os.Stat(filepath.Join(f.proot, strconv.Itoa(pid))); err != nil {

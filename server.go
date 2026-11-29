@@ -284,7 +284,10 @@ func runServe(socket, tokenFile string, tokenFd int, metricsAddr string, wlopt w
 	// is not a deployed run-dir socket. It is a no-op off linux and darwin (see internal/hostsweep). DESTRUCTIVE
 	// and host-wide: validated only on a throwaway test system, never on a host that runs siblings. Kept in
 	// this shell, not in newServerOnSocket, so an in-process test boot starts no cleaner.
-	hostsweep.Start(socket)
+	// A set CLAUDE_SSH_RUN_FROM is a place that the gate in main accepted, because a refused
+	// place exits before this point. Its root is then an extra root of the cleaner (13047a51,
+	// measured on Linux).
+	hostsweep.Start(socket, os.Getenv(runFromEnv))
 	// The start test of files.read real, once and before the first connection line.
 	// A failed start naming of the peer check holds it (logReadRealStart). Its place
 	// after the banner is measured on Linux, macOS and Windows, and after the `host cleaning off` line on Linux and macOS.

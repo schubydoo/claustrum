@@ -233,6 +233,8 @@ path, the binary test does not run (not measured).
 
 A pass acts on the root as the socket path gives it and on its resolved form, the same folder under its real path. It never acts on the root of the binary. If the resolution fails, it acts on the root as given only (not measured). A pass lists each run folder once, and its lines name each in the spelling of the socket as given.
 
+On Linux a `CLAUDE_SSH_RUN_FROM` place that [the place check](protocol/flags.md#the-place-check-13047a51) accepts adds an extra root, as on `13047a51` (measured). It is `<root>` of `<root>/srv/<rev>/server`, with its resolved form. The daemon binary there keeps the cleaner on, and `87375cc7` logs the executable line instead. A pass of `13047a51` then ends a `stream-json` orphan directly in the `ccd-cli` of the own root or the place root (measured). It spares a binary in `ccd-cli/<version>/`, one with no `stream-json`, other processes of the place root, its `srv` daemons, other roots and a second home (measured). The run dirs and the stamp test use the socket root only (claustrum's own, not measured). macOS takes no place root (not measured).
+
 ### A long run root
 
 On Linux the cleaner dials a socket path over 107 bytes through `/proc`, as the daemon does ([A long socket path](#a-long-socket-path-linux-and-macos)). So the pass runs at a long root, with the guards of a short one. The maintainer approved acting at a long root on 2026-11-01. `be1c1ca5` at a 120-byte socket path on Linux (measured):
@@ -247,7 +249,15 @@ A long sibling socket under a short root gets the same verdicts (from the code).
 
 ### Signals of the cleaner
 
-A stranded daemon is a daemon whose socket path no longer leads to it. On Linux and macOS the cleaner sends no signal to it or to its children. It ends by itself, except at a long socket path, see [Orphan-exit self-probe](#orphan-exit-self-probe).
+A stranded daemon is a daemon whose socket path no longer leads to it. On Linux `87375cc7` and `13047a51` send one `SIGKILL` through a pid descriptor to one whose socket folder is gone and that holds no `daemon.lock` (measured). claustrum tests its identity first. Its other group members then get `SIGTERM`, and one that still runs 3 s later gets `SIGKILL` (measured). It precedes the orphan groups, and the summary counts it:
+
+```
+[hostclean] ending stranded daemon pid <pid>: it was started for "<socket>", which no longer leads to it, and it holds no run-dir lock: SIGKILL
+[hostclean] ending process <pid> left behind by stranded daemon <pid>: SIGTERM
+[hostclean] process <pid> outlived SIGTERM for 3s: SIGKILL
+```
+
+Both builds end a stranded daemon and a flat `ccd-cli` orphan from 5 minutes of age: 300 s ended, 270 s spared (measured on Linux, not finer than 30 s). They spared a real daemon that held `daemon.lock`, with its run folder or only `rpc.sock` gone (measured on Linux). The other gates are claustrum's own, not measured: the daemon binary, a run-dir socket of the root, the daemon-child marker and no client. claustrum ends one with no lock and only `rpc.sock` gone (not measured). A stopped daemon, a socket that refuses or cannot be probed, and a child that leads its own group get no signal. On macOS both builds sent no signal to a stopped stranded daemon (measured), and claustrum sends none. A daemon that the cleaner leaves ends by itself, except at a long socket path ([Orphan-exit self-probe](#orphan-exit-self-probe)).
 
 The cleaner retires an abandoned daemon with `SIGTERM`: a daemon on a run dir that is idle past the threshold, or whose name carries `.removing-` from an earlier removal. A listener that is not the daemon binary, or that serves another
 socket, gets no signal. On macOS only the first case is measured. This gate is parity, not [D15](DIVERGENCES.md#d15). A daemon that is too young is not retired. The run dir gets this line (measured on macOS for a daemon about 33 s old). The age of 5 minutes is claustrum's own:
@@ -256,7 +266,7 @@ socket, gets no signal. On macOS only the first case is measured. This gate is p
 [hostclean] run dir "<dir>" unused for <n> days: its daemon (pid <pid>) was not retired: it is too young to judge
 ```
 
-On Linux the cleaner opens a pid descriptor before its last identity test and signals through it with `pidfd_send_signal`, as on the reference. So a pid that changes hands after that test gets no signal (from the code). On a Linux kernel without that call claustrum uses `kill` (not measured). macOS uses `kill`, and both cleaners end the same daemons and groups and remove the same folders there. The signal call of the macOS reference is not
+On Linux the cleaner opens a pid descriptor before its last identity test and signals through it with `pidfd_send_signal`, as on the reference. So a pid that changes hands after that test gets no signal (from the code). Without that call claustrum uses `kill`, and the stranded step sends nothing (not measured). macOS uses `kill`, and both cleaners end the same daemons and groups and remove the same folders there. The signal call of the macOS reference is not
 measured.
 
 On Linux (`5fd08069`) a stopped daemon on an idle run dir:
@@ -367,12 +377,12 @@ These rules are read from claustrum's code, except where a bullet names the
 reference.
 
 - After the first pass, one pass runs each day. The cleaner
-  acts only on this user's own processes and on the `run`, `srv` and `ccd-cli`
-  folders of its own root. A pass acts only after it confirms that its own
+  acts only on this user's own processes, on the `run`, `srv` and `ccd-cli`
+  folders of its own root, and on the `ccd-cli` folder of an extra root. A pass acts only after it confirms that its own
   socket still leads to itself.
 - An orphan is a `stream-json` daemon child that leads its process group. It
   has parent pid 1 and three pipes for stdio. Its binary sits directly in
-  `<root>/ccd-cli`, or it carries a `CLAUDE_SSH_CHILD` stamp of its own pid and
+  `<root>/ccd-cli` of either root, or it carries a `CLAUDE_SSH_CHILD` stamp of its own pid and
   start. A stamped orphan also needs any `CLAUDE_SSH_RUN_DIR` entry of a run
   dir under the root, a gone daemon's too (both `c9125eb8`, on Linux and macOS).
   A text test spares a deeper path, and a stopped stamped orphan without that
@@ -401,10 +411,11 @@ reference.
   after claustrum's level tag. All four limit lines, the line before a `SIGKILL`, the reason for a
   held lock, and two reasons for a listener that is not our daemon, `not our
   daemon binary` and `not serving that socket`, use the texts of the reference
-  (measured on Linux).
+  (measured on Linux). So do the line of a socket that cannot be probed and the
+  reason `it did not exit within 3s of SIGTERM` (`13047a51`, measured on Linux). macOS uses the same texts, not measured there.
 - The 15 s delay, the 3 s grace and the limit of 64 groups match the
-  reference. The daily period, the 5 minute age, the 30-day idle age and the
-  3 s busy window are claustrum's own.
+  reference. The daily period, the 5 minute age of the other steps, the 30-day idle
+  age and the 3 s busy window are claustrum's own.
 
 ## Daemon startup (`-serve`)
 

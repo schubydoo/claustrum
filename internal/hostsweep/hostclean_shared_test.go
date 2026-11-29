@@ -19,7 +19,7 @@ func TestRootResolutionFailureKeepsTheRootAsGiven(t *testing.T) {
 	oldEval := hcEvalSymlinks
 	t.Cleanup(func() { hcEvalSymlinks = oldEval })
 	hcEvalSymlinks = func(string) (string, error) { return "", os.ErrNotExist }
-	r, err := deriveRoots("/opt/claude/run/c1/rpc.sock", "/opt/claude/srv/d1/server", true)
+	r, err := deriveRoots("/opt/claude/run/c1/rpc.sock", "/opt/claude/srv/d1/server", true, "")
 	if err != nil {
 		t.Fatalf("deriveRoots: %v", err)
 	}

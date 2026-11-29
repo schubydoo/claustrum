@@ -1023,3 +1023,15 @@ func TestMarkStartTextIsTheUTCDateText(t *testing.T) {
 		t.Errorf("hcMarkStartText with no age = %q, want empty", got)
 	}
 }
+
+// TestDarwinTakesNoPlaceRoot: on darwin an accepted place gives no extra root (the macOS
+// place root is not measured), so the own executable there turns the cleaner off.
+func TestDarwinTakesNoPlaceRoot(t *testing.T) {
+	const place = "/opt/p/srv/0123456789abcdef0123456789abcdef01234567/server"
+	if hcPlaceRoots {
+		t.Fatal("hcPlaceRoots is true on darwin")
+	}
+	if _, err := deriveRoots("/Users/u/.claude/remote/run/c1/rpc.sock", place, true, place); err == nil {
+		t.Error("deriveRoots took the place root on darwin")
+	}
+}
