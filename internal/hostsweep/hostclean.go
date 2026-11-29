@@ -20,8 +20,8 @@ import (
 
 // The host cleaner (reference build 19f30c46). The cleaner is a periodic,
 // host-wide sweep the daemon starts at -serve startup: it ends orphaned Claude Code process
-// groups, retires abandoned daemons and tidies their stale run dirs. It ends no stranded
-// daemon (see Pass). This file holds the
+// groups, retires abandoned daemons and tidies their stale run dirs. On Linux it also ends
+// stranded daemons (see Pass). This file holds the
 // shared decision layer — the containment (roots + membership), the judges, the destructive
 // enders, the run-dir tidy, and the Start/Pass/Keepalive lifecycle. The OS-specific reads it
 // drives (process inspection, snapshot, socket-peer, lock and open-file probes) live in
@@ -47,6 +47,7 @@ import (
 // producer outside the tests.
 type hostRoots struct {
 	roots     []string // the root of the daemon's own socket as given, then its resolved form if that differs
+	extra     []string // the root of an accepted CLAUDE_SSH_RUN_FROM place, then its resolved form if that differs
 	daemonBin string   // the deployed daemon binary basename (from this daemon's own exe)
 	socket    string   // this daemon's own socket, <root>/run/<id>/rpc.sock
 	runDir    string   // this daemon's own run dir, <root>/run/<id>
@@ -87,7 +88,14 @@ const (
 //
 // Not measured: a root whose resolution fails and an unreadable own executable (haveExe
 // false). A macOS test measured nine gate shapes against 89cb6289.
-func deriveRoots(socket, exe string, haveExe bool) (*hostRoots, error) {
+//
+// place is the CLAUDE_SSH_RUN_FROM path that the place check accepted, or "". Its root is
+// the folder above srv in <root>/srv/<rev>/server. That root and its resolved form are the
+// extra roots. 13047a51 then runs the cleaner from that place, and ends an orphan group of
+// a CLI binary in its ccd-cli (measured on Linux). The own executable may sit under the
+// extra roots. Each other test of the pass reads the socket roots only (claustrum's own,
+// not measured). Only Linux takes the place (hcPlaceRoots). macOS is not measured.
+func deriveRoots(socket, exe string, haveExe bool, place string) (*hostRoots, error) {
 	socketShape := fmt.Errorf("socket path %q is not <root>/run/<id>/rpc.sock", socket)
 	socket = filepath.Clean(socket)
 	if !filepath.IsAbs(socket) || filepath.Base(socket) != rpcSockBasename {
@@ -103,6 +111,16 @@ func deriveRoots(socket, exe string, haveExe bool) (*hostRoots, error) {
 	if real, err := hcEvalSymlinks(root); err == nil && real != root {
 		r.roots = append(r.roots, real)
 	}
+	if place != "" && hcPlaceRoots {
+		place = filepath.Clean(place)
+		if srv := filepath.Dir(filepath.Dir(place)); filepath.IsAbs(place) && filepath.Base(srv) == srvComponent {
+			extra := filepath.Dir(srv)
+			r.extra = []string{extra}
+			if real, err := hcEvalSymlinks(extra); err == nil && real != extra {
+				r.extra = append(r.extra, real)
+			}
+		}
+	}
 	if !haveExe {
 		return r, nil
 	}
@@ -111,7 +129,7 @@ func deriveRoots(socket, exe string, haveExe bool) (*hostRoots, error) {
 		exe = real
 	}
 	r.daemonBin = filepath.Base(exe)
-	if !r.isDaemonBinary(exe) {
+	if !r.isDaemonBinary(exe) && !underRoots(r.extra, exe, srvComponent, 2) {
 		return nil, fmt.Errorf("executable %q is not a deployed daemon under %s", exe, filepath.Join(root, srvComponent))
 	}
 	return r, nil
@@ -120,10 +138,15 @@ func deriveRoots(socket, exe string, haveExe bool) (*hostRoots, error) {
 // under reports whether path is <root>/<sub>/<...> for one of the roots, with exactly depth
 // path components below <root>/<sub> (so under(exe, "srv", 2) matches <root>/srv/<id>/server).
 func (r *hostRoots) under(path, sub string, depth int) bool {
+	return underRoots(r.roots, path, sub, depth)
+}
+
+// underRoots is under for the list roots.
+func underRoots(roots []string, path, sub string, depth int) bool {
 	if !strings.HasPrefix(path, "/") {
 		return false
 	}
-	for _, root := range r.roots {
+	for _, root := range roots {
 		prefix := filepath.Join(root, sub) + "/"
 		if rest, ok := strings.CutPrefix(path, prefix); ok && rest != "" && strings.Count(rest, "/") == depth-1 {
 			return true
@@ -140,11 +163,14 @@ func (r *hostRoots) isDaemonBinary(exe string) bool {
 // isVersionedCLIPath reports whether exe is a CLI binary directly in <root>/ccd-cli, the flat
 // <root>/ccd-cli/<version> layout. A nested <root>/ccd-cli/<dir>/<bin> is not one. On
 // Linux the reference kept groups with that layout (issue 429). That this path rule is
-// the reason is inferred from the outcome, not seen.
+// the reason is inferred from the outcome, not seen. The extra roots count too (13047a51,
+// measured on Linux).
 func (r *hostRoots) isVersionedCLIPath(exe string) bool {
-	for _, root := range r.roots {
-		if filepath.Dir(exe) == filepath.Join(root, cliComponent) {
-			return true
+	for _, list := range [][]string{r.roots, r.extra} {
+		for _, root := range list {
+			if filepath.Dir(exe) == filepath.Join(root, cliComponent) {
+				return true
+			}
 		}
 	}
 	return false
@@ -570,6 +596,8 @@ func awaitLeaderExit(entries []waitEntry, deadline time.Time) []waitEntry {
 // Timing and count gates. The 15 s first-pass delay matches the reference, as measured on
 // Linux and macOS (issue 429). The 3 s grace after SIGTERM and the cap of 64 orphan
 // groups match the reference too. A Linux test measured both against f6010b97 and 89cb6289.
+// The 5 minute age of a stranded daemon and of an orphan in a flat ccd-cli matches
+// 87375cc7 and 13047a51: 300 s ended, 270 s spared (measured on Linux, not finer than 30 s).
 // The other values are claustrum's own, not probe-measured.
 const (
 	hcMinAge     = 5 * time.Minute     // a daemon or orphan younger than this is never touched
@@ -583,22 +611,26 @@ const (
 
 // hcSummary counts what one pass did. Its zero value renders as "nothing to do".
 type hcSummary struct {
-	orphanSignalled int
-	orphanSurvived  int
-	daemonsRetired  int
-	runDirsRemoved  int
-	undecided       int
+	strandedSignalled int
+	strandedEnded     int
+	strandedSurvived  int
+	strandedLeftover  int
+	orphanSignalled   int
+	orphanSurvived    int
+	daemonsRetired    int
+	runDirsRemoved    int
+	undecided         int
 }
 
 // String renders the pass summary in the reference's measured words, and returns a short
-// "nothing to do" when the pass counted nothing. The stranded-daemon part keeps its text
-// with zeros. The cleaner ends no stranded daemon (see Pass), and the reference printed
-// zeros there in every measured row.
+// "nothing to do" when the pass counted nothing. The stranded counts are those of
+// 87375cc7 and 13047a51 (measured on Linux).
 func (s hcSummary) String() string {
 	if s == (hcSummary{}) {
 		return "nothing to do"
 	}
-	return fmt.Sprintf("stranded daemons signalled 0 (ended 0, survived 0) plus 0 process(es)/group(s) they left behind; orphaned Claude Code groups signalled %d (survived %d); abandoned daemons retired %d; dead run dirs removed %d; candidates left undecided %d",
+	return fmt.Sprintf("stranded daemons signalled %d (ended %d, survived %d) plus %d process(es)/group(s) they left behind; orphaned Claude Code groups signalled %d (survived %d); abandoned daemons retired %d; dead run dirs removed %d; candidates left undecided %d",
+		s.strandedSignalled, s.strandedEnded, s.strandedSurvived, s.strandedLeftover,
 		s.orphanSignalled, s.orphanSurvived, s.daemonsRetired, s.runDirsRemoved, s.undecided)
 }
 
@@ -627,9 +659,10 @@ var hcHoldPid = hcHoldDaemon
 
 // newHostCleaner builds a cleaner for this daemon's own socket and executable, or returns an
 // error when the socket is not run-dir shaped or the executable is not a deployed daemon.
-func newHostCleaner(socket string) (*hostCleaner, error) {
+// place is the accepted CLAUDE_SSH_RUN_FROM path, or "" (see deriveRoots).
+func newHostCleaner(socket, place string) (*hostCleaner, error) {
 	exe, haveExe := hcSelfExe()
-	roots, err := deriveRoots(socket, exe, haveExe)
+	roots, err := deriveRoots(socket, exe, haveExe, place)
 	if err != nil {
 		return nil, err
 	}
@@ -939,7 +972,8 @@ func (c *hostCleaner) endIdleDaemon(e staleRunFolder, pid int, uid uint32) (bool
 	if len(awaitLeaderExit([]waitEntry{{tracked: t.asTracked()}}, hcClock().Add(hcTermGrace))) == 0 {
 		return true, ""
 	}
-	return false, "it did not exit within the grace after SIGTERM; left running"
+	// The reason of 87375cc7 and 13047a51 (measured on Linux). macOS is not measured.
+	return false, fmt.Sprintf("it did not exit within %s of SIGTERM; left running", hcTermGrace)
 }
 
 // ---- run-dir tidy + the pass orchestration + lifecycle ----
@@ -1084,7 +1118,9 @@ func (c *hostCleaner) sweepRunFolders(entries []staleRunFolder, sum *hcSummary) 
 		}
 		switch state {
 		case hcSockUnknown:
-			logging.Infof("[hostclean] run dir %q kept: the probe of its socket was inconclusive", e.dirPath)
+			// The line of 87375cc7 and 13047a51 for a socket of another account (measured on
+			// Linux). macOS is not measured.
+			logging.Infof("[hostclean] run dir %q unused for %s: kept, its socket could not be probed conclusively", e.dirPath, hcDays(e.idle))
 			continue
 		case hcSockLive:
 			logging.Infof("[hostclean] run dir %q kept: its socket still answers", e.dirPath)
@@ -1167,14 +1203,13 @@ func (c *hostCleaner) restoreRunFolder(e staleRunFolder, target, reason string) 
 
 // Pass runs one host-wide sweep and returns what it did. It refuses to act unless its own
 // socket still leads to itself. It lists the run dirs right after the process snapshot. It
-// then ends orphaned Claude Code groups. Unless the host has too many processes, it tidies
-// the run dirs it listed.
+// then ends stranded daemons (Linux), then orphaned Claude Code groups. Unless the host has
+// too many processes, it tidies the run dirs it listed.
 //
-// The pass ends no stranded daemon, and it signals no child of one. A stranded daemon is a
-// daemon whose socket path no longer leads to it. On Linux, f6010b97 and 89cb6289 sent no
-// signal to such a daemon or to its children. The rows are measured on Linux. The daemon
-// ends by itself after its own timer (watchSocketOwnership). On macOS the two references sent
-// none either (measured).
+// A stranded daemon is a daemon whose socket path no longer leads to it. On Linux 87375cc7
+// and 13047a51 end it and the members of its group before the orphan groups (measured,
+// endStranded). f6010b97 and 89cb6289 sent none there. On macOS 87375cc7 and 13047a51 sent
+// no signal to a stopped stranded daemon (measured), and the pass sends none there.
 //
 // The two lines about a limit are the reference's, measured on Linux. One is for more
 // than hcMaxSnapshot processes (measured). The other is for more than hcMaxGroups orphan
@@ -1256,6 +1291,8 @@ func (c *hostCleaner) Pass() hcSummary {
 		}
 	}
 
+	c.endStranded(procs, tooMany, &sum)
+
 	// Orphaned Claude Code groups: a group leader re-parented to pid 1 that runs one of our
 	// CLI binaries, or that carries its own CLAUDE_SSH_CHILD stamp and a known run dir. The CLI test comes first,
 	// so a stamped CLI orphan gets the CLI line.
@@ -1333,11 +1370,11 @@ func (c *hostCleaner) Start() {
 // against f6010b97 and 89cb6289. The reference printed it right after its listening line.
 // On Windows the reference printed no such line (measured), and hostclean_other.go prints
 // none.
-func startHostCleaner(socket string) {
+func startHostCleaner(socket, place string) {
 	if socket == "" {
 		return
 	}
-	c, err := newHostCleaner(socket)
+	c, err := newHostCleaner(socket, place)
 	if err != nil {
 		logging.Infof("[daemon] host cleaning off: %v", err) // not a deployed run-dir daemon
 		return

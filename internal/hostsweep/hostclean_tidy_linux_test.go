@@ -353,9 +353,8 @@ func TestPassBailsWhenTheProcessListIsUnreadable(t *testing.T) {
 // that vanishes mid-read. The counters and the signal lists together pin which arm handled
 // which.
 //
-// The stranded daemon and its child get no signal. On Linux, f6010b97 and 89cb6289 sent
-// none (measured). A pass with the old stranded judge fails here: it sent SIGKILL to
-// the daemon and SIGTERM to the child group.
+// The stranded daemon gets one SIGKILL, as on 87375cc7 and 13047a51 (measured on Linux).
+// Its child leads a group of its own and gets no signal (claustrum's own, not measured).
 func TestPassClassifiesAWholeHost(t *testing.T) {
 	proot, mk, link := fakeProc(t)
 
@@ -385,12 +384,12 @@ func TestPassClassifiesAWholeHost(t *testing.T) {
 	deadSock := "/opt/claude/run/claustrum-test-gone/rpc.sock"
 	stream := []string{"claude", "--output-format=stream-json"}
 
-	stranded := noSuchPid + 1 // left alone: marked, old, its own socket is gone, no lock, not busy
+	stranded := noSuchPid + 1 // ended: marked, old, its own socket is gone, no lock, not busy
 	hcFakeDaemonUID(t, proot, mk, link, stranded, daemonExe,
 		[]string{daemonExe, "--serve", "--socket", deadSock}, true, "1", uid)
 	link(stranded, "fd/1", "/dev/null") // readable descriptors, no daemon.lock, no client
 
-	child := noSuchPid + 2 // its child: a full stream-json group under a living daemon, left alone
+	child := noSuchPid + 2 // its child: a full stream-json group of its own, left alone
 	hcFakeDaemonUID(t, proot, mk, link, child, cliExe, stream, true, "1", uid)
 	mk(child, "stat", hcRunningStat(child, stranded, child, "1")) // ppid = the stranded daemon
 	hcPipeStdio(link, child)
@@ -432,26 +431,23 @@ func TestPassClassifiesAWholeHost(t *testing.T) {
 	if sum.orphanSignalled != 1 {
 		t.Errorf("orphanSignalled = %d, want 1", sum.orphanSignalled)
 	}
-	if len(*single) != 0 {
-		t.Errorf("single-pid signals = %v, want none: no daemon is ended (stranded pid %d)", *single, stranded)
+	if len(*single) != 1 || (*single)[0] != stranded || sum.strandedSignalled != 1 {
+		t.Errorf("single-pid signals = %v, stranded count %d, want the stranded pid %d once", *single, sum.strandedSignalled, stranded)
 	}
-	// Only the orphan is ended. The child of the stranded daemon gets nothing.
+	// Of the groups only the orphan is ended. The child of the stranded daemon gets nothing.
 	if len(*group) != 1 || (*group)[0] != orphan {
 		t.Errorf("group signals = %v, want exactly the orphan %d (child of the stranded daemon: %d)", *group, orphan, child)
 	}
-	for _, pid := range []int{stranded, child} {
-		if _, err := os.Stat(filepath.Join(proot, strconv.Itoa(pid))); err != nil {
-			t.Errorf("pid %d was ended by the pass: %v", pid, err)
-		}
+	if _, err := os.Stat(filepath.Join(proot, strconv.Itoa(child))); err != nil {
+		t.Errorf("pid %d was ended by the pass: %v", child, err)
 	}
 }
 
-// TestPassLeavesAStrandedDaemonAlone is the smallest stranded shape: one daemon that is
-// marked, old and idle, with no socket path and no lock, plus one child group. The pass
-// sends nothing and its summary reads "nothing to do" (measured on Linux). The seams record
-// every signal, so the test is safe without the change: the old judge only reaches the
-// recording seams.
-func TestPassLeavesAStrandedDaemonAlone(t *testing.T) {
+// TestPassLeavesTheOwnGroupOfAStrandedChild is the smallest stranded shape: one daemon that
+// is marked, old and idle, with no socket path and no lock, plus one child that leads its
+// own group. The daemon gets one SIGKILL (87375cc7 and 13047a51, measured on Linux). The
+// child group gets no signal (claustrum's own, not measured). The seams record every signal.
+func TestPassLeavesTheOwnGroupOfAStrandedChild(t *testing.T) {
 	proot, mk, link := fakeProc(t)
 	oldRen, oldRm := hcRename, hcRemoveAll
 	t.Cleanup(func() { hcRename, hcRemoveAll = oldRen, oldRm })
@@ -482,14 +478,15 @@ func TestPassLeavesAStrandedDaemonAlone(t *testing.T) {
 	buf := captureLogBuf(t)
 	sum := c.Pass()
 
-	if len(*single) != 0 || len(*group) != 0 {
-		t.Errorf("signals: single=%v group=%v, want none", *single, *group)
+	if len(*single) != 1 || (*single)[0] != stranded || len(*group) != 0 {
+		t.Errorf("signals: single=%v group=%v, want the stranded pid %d and no group", *single, *group, stranded)
 	}
-	if got := sum.String(); got != "nothing to do" {
-		t.Errorf("summary = %q, want %q", got, "nothing to do")
+	const want = "stranded daemons signalled 1 (ended 1, survived 0) plus 0 process(es)/group(s) they left behind; orphaned Claude Code groups signalled 0 (survived 0); abandoned daemons retired 0; dead run dirs removed 0; candidates left undecided 0"
+	if got := sum.String(); got != want {
+		t.Errorf("summary = %q, want %q", got, want)
 	}
-	if strings.Contains(buf.String(), "stranded") {
-		t.Errorf("log names a stranded daemon: %q", buf.String())
+	if strings.Contains(buf.String(), fmt.Sprint(child)) {
+		t.Errorf("log names the child %d: %q", child, buf.String())
 	}
 }
 
