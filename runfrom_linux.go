@@ -33,6 +33,34 @@ var (
 		}
 		return fileSystemName(int64(st.Type)), nil //nolint:unconvert // Type is int32 on some systems
 	}
+	// placeStatEntry reads an entry of the walk with no link follow, as
+	// 13047a51 does (measured on Linux: newfstatat with AT_SYMLINK_NOFOLLOW).
+	placeStatEntry = os.Lstat
+	// placeOpenEntry opens an entry with no link follow, then reads the flags,
+	// the stat and the file system of that handle. 13047a51 makes these four
+	// calls after the statfs of each folder on the way, also of a FUSE root
+	// (measured on Linux, strace). With no attribute cache the fstat makes a FUSE getattr. The flags
+	// and the stat decide nothing (claustrum's own). os.OpenFile is not used,
+	// because its wrap of the handle makes other calls (from the code).
+	placeOpenEntry = func(path string) error {
+		fd, err := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_PATH, 0)
+		if err != nil {
+			return &fs.PathError{Op: "open", Path: path, Err: err}
+		}
+		defer func() { _ = unix.Close(fd) }()
+		if _, err := unix.FcntlInt(uintptr(fd), unix.F_GETFL, 0); err != nil {
+			return &fs.PathError{Op: "fcntl", Path: path, Err: err}
+		}
+		var st unix.Stat_t
+		if err := unix.Fstat(fd, &st); err != nil {
+			return &fs.PathError{Op: "fstat", Path: path, Err: err}
+		}
+		var sfs unix.Statfs_t
+		if err := unix.Fstatfs(fd, &sfs); err != nil {
+			return &fs.PathError{Op: "fstatfs", Path: path, Err: err}
+		}
+		return nil
+	}
 	// placeHasCaps answers whether a file carries file capabilities.
 	placeHasCaps = func(path string) (bool, error) {
 		_, err := unix.Getxattr(path, "security.capability", nil)
@@ -58,14 +86,20 @@ var (
 // owner nobody, mode 0775 and another_file. Not measured: the order of the owner
 // and the write test on one entry, of another_file and mode, a link above the three
 // parts, and a non-regular file (claustrum: another_file). examineRunFrom bounds
-// the whole check at 8 s.
+// the whole check at 8 s, so the stalls of the calls on each entry add up
+// (measured on Linux, a FUSE root).
 func examinePlace(path, version string) *placeDenial {
 	if !filepath.IsAbs(path) {
 		return &placeDenial{kind: "not_absolute", path: path, text: notAbsoluteText}
 	}
 	var leaf os.FileInfo
 	for _, p := range placeWalk(path) {
-		fi, err := os.Stat(p)
+		fi, err := placeStatEntry(p)
+		if err == nil && fi.Mode()&os.ModeSymlink != 0 {
+			// A link on the way: the tests below read the entry that the
+			// link names (claustrum's own, not measured).
+			fi, err = os.Stat(p)
+		}
 		if errors.Is(err, fs.ErrNotExist) {
 			return &placeDenial{kind: "missing", path: path, text: fmt.Sprintf("`%s`, on the way to the helper, does not exist", p)}
 		}
@@ -131,10 +165,16 @@ func fileSystemName(magic int64) string {
 const nobodyUID = 65534
 
 // testPlaceEntry tests one entry of the walk: FUSE or NFS, then the owner, then
-// the write access of a group or another account.
+// the write access of a group or another account. The statfs and the open of
+// a folder both come before the FUSE test (measured on Linux). The answers
+// of the open handle decide nothing, and a failed call on it is unreadable
+// (claustrum's own, not measured).
 func testPlaceEntry(path, p string, fi os.FileInfo) *placeDenial {
 	kind, err := placeFileSystem(p)
 	if err != nil {
+		return placeUnreadable(path, p, err)
+	}
+	if err := placeOpenEntry(p); err != nil {
 		return placeUnreadable(path, p, err)
 	}
 	switch kind {
