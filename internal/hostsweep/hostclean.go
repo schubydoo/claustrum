@@ -90,8 +90,8 @@ const (
 // false). A macOS test measured nine gate shapes against 89cb6289.
 //
 // place is the CLAUDE_SSH_RUN_FROM path that the place check accepted, or "". Its root is
-// the folder above srv in <root>/srv/<rev>/server. That root and its resolved form are the
-// extra roots. 13047a51 then runs the cleaner from that place, and ends an orphan group of
+// the folder above srv in <root>/srv/<rev>/server. That root and its resolved form
+// (claustrum's own, not measured) are the extra roots. 13047a51 then runs the cleaner from that place, and ends an orphan group of
 // a CLI binary in its ccd-cli (measured on Linux). The own executable may sit under the
 // extra roots. Each other test of the pass reads the socket roots only (claustrum's own,
 // not measured). Only Linux takes the place (hcPlaceRoots). macOS is not measured.
