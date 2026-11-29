@@ -21,11 +21,15 @@ func heldByOtherAccount(d string) bool { return false }
 
 // repoOfAnotherAccount reports whether the owner of d, the folder of a `.git` folder
 // that passes the git-directory test, is another account than the user of the daemon's
-// token (walkOtherAccount). A folder whose owner cannot be read counts as its own. So
-// does one of the Administrators group while the token is a member of it, as git
-// counts it (claustrum's own, not measured). It is a variable, so that a test can stand
+// token (walkOtherAccount). A folder whose owner cannot be read counts as its own
+// (claustrum's own, not measured). So does one of the Administrators group while the
+// token is a member of it, as git counts it. It is a variable, so that a test can stand
 // for another account. 87375cc7 and 13047a51 answer unusableGitText for a repository
-// folder owned by SYSTEM (measured on Windows). Other owners are not measured.
+// folder owned by SYSTEM. With an elevated daemon they pass a folder of Administrators
+// or of the account. With Administrators for deny only in the daemon token,
+// deniedTokenRefusal answers first for a folder of Administrators, of the account or of
+// another user account; an elevated daemon answers unusableGitText for a folder of another
+// user account (all measured on Windows). A folder of SYSTEM with that token is not measured.
 var repoOfAnotherAccount = func(d string) bool {
 	sd, err := windows.GetNamedSecurityInfo(d, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
 	if err != nil {
