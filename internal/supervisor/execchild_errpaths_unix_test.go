@@ -104,7 +104,8 @@ func TestExecChildTrampolineExitsWith127(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{[]string{execChildFlag, target, "target"}, string(execChildErrorBytes(syscall.ENOENT, "fork/exec "+target+": no such file or directory"))},
+		// ENOENT is 2 on Linux and macOS: the bytes are literal, so a change in the helper fails here.
+		{[]string{execChildFlag, target, "target"}, "\x00\x00\x00\x02fork/exec " + target + ": no such file or directory"},
 		{[]string{execChildFlag, target}, ""},
 	} {
 		r, w, err := os.Pipe()
