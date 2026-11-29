@@ -35,8 +35,9 @@ func ConfineProcess(*os.Process, ChildJobs) (*ProcGroup, error) { return &ProcGr
 func ResumeChild(*os.Process, *syscall.SysProcAttr) error { return nil }
 
 // quietShutdownExit lets shutdownExitQuiet drop the exited line of a child that the
-// shutdown sweep ended. Measured on macOS, and on Linux for a child that got only the
-// group SIGKILL, died by it after the sweep SIGTERM (most runs), or had a temp-root end.
+// shutdown sweep ended. Measured on macOS, on Linux in most runs for a child that got only
+// the group SIGKILL or died by it after the sweep SIGTERM, and (4c111e86, a plain child)
+// for a temp-root end.
 const quietShutdownExit = true
 
 // childJobsAtStart gives JobsOff and no start test, and it logs no line: Linux and
