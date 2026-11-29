@@ -150,7 +150,7 @@ Claustrum's own, not measured:
 ## The git in the working folder (Windows)
 
 On Windows the lookup of git skips the daemon's working folder. A git.exe or a git.cmd file there
-does not run, except in the case below. With a git in a PATH folder too, each call runs the git of a PATH folder.
+does not run, except in the cases below. With a git in a PATH folder too, each call runs the git of a PATH folder.
 `git.worktree_create`, `git.info`, `git.list_branches` and `git.worktree_remove` then work on the
 repository (`87375cc7` and `13047a51`, measured on Windows). A git.cmd file there runs when the
 working folder is the first PATH entry, named by its absolute path (`87375cc7` and `13047a51`,
@@ -172,7 +172,8 @@ Claustrum's own, not measured:
 
 - the pick of the first absolute folder among several that hold a git
 - a git in a relative PATH folder other than the working folder
-- `GODEBUG=execerrdot=0` in the daemon's environment, and a git.bat or git.com file
+- `GODEBUG=execerrdot=0` in the daemon's environment. A git in the working folder then runs (from the code)
+- a git.bat or git.com file
 - a git.exe in the working folder when it is the first PATH entry, a later such entry, such an
   entry with no other git, and the other requests in that case
 - a git.exe in the working folder for `git.status`, `git.list_branches` and

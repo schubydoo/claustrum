@@ -1381,8 +1381,7 @@ func gitWorktreeCreateLocked(req *gitCall, p *gitParams, repo string, arrival ti
 	// against a trust refusal is not measured. 87375cc7 answers the code
 	// git_not_found there, with the same text, also with a git of the login-shell
 	// PATH that it does not use (measured on Linux and macOS). On Windows it is
-	// measured for a missing and an existing baseRepo, and a git in the working
-	// folder with none in a PATH folder counts as none (lookGit).
+	// measured for a missing and an existing baseRepo.
 	if gitLookupError() != nil {
 		return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: "not a git repository", ErrorCode: "git_not_found"})
 	}
