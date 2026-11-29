@@ -17,7 +17,8 @@ const accessDeniedText = "Access is denied."
 // of Administrators, one of the account, one below the profile, one below C:\ and one
 // on a SUBST drive. No git runs, no worktree folder is made, and the daemon logs one
 // network-path line (measured on Windows). An elevated daemon and a standard account
-// pass (measured). A real UAC filtered admin token is not measured.
+// pass (measured). A real UAC filtered admin token holds Administrators for deny
+// only, so claustrum refuses it too (claustrum's own, not measured).
 //
 // claustrum's own, not measured: the rows do not show which look of the path fails, so
 // the test is the group of the token alone. The rows do not record the groups of the

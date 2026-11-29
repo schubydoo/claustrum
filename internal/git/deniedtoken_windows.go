@@ -16,7 +16,8 @@ var adminsDenyOnly = func() bool {
 // a restricted (LUA) token, a SAFER token and a deny-only token. A standard account and
 // an elevated one pass (all measured on Windows). That the LUA and SAFER tokens hold the
 // group for deny only is claustrum's own reading, as the rows do not record their
-// groups. A real UAC filtered admin token is not measured.
+// groups. A real UAC filtered admin token holds Administrators for deny only, so it
+// is refused too (claustrum's own, not measured).
 func adminsDenyOnlyIn(tok windows.Token) bool {
 	groups, err := tok.GetTokenGroups()
 	if err != nil {

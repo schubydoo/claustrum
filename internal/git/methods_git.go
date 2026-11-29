@@ -1313,7 +1313,7 @@ func gitWorktreeCreateLocked(req *gitCall, p *gitParams, repo string, arrival ti
 		return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: msg, ErrorCode: "worktree_add_failed"})
 	}
 	// On Windows a baseRepo through a link to a network or device path is refused
-	// first, with no git call, and the text is the error of a failed add (measured
+	// next, with no git call, and the text is the error of a failed add (measured
 	// on Windows, networkLinkRefusal). No folder and no branch is made (measured on
 	// Windows).
 	if msg := networkLinkRefusal(repo); msg != "" {
