@@ -276,12 +276,13 @@ func TestShutdownDuringLostTempRootEndLogsNoExitLine(t *testing.T) {
 }
 
 // TestShutdownExitLineOnlyAfterTheSweepTerm: at a shutdown a child that the sweep
-// sends SIGTERM first, a stream-json one, and that exits on it logs its exited line. A
-// plain child gets the group SIGKILL alone and logs none. The temp-folder members change
-// neither (87375cc7 and 13047a51, measured on Linux). A stream-json child that ignores
-// the SIGTERM and dies by the group SIGKILL logs none, also after a plain process.kill.
-// Most runs of 87375cc7 and 13047a51 log none there, and some log "(shutdown)", a race
-// (measured on Linux).
+// sends SIGTERM first, a stream-json one, and that exits or dies on it logs its exited
+// line (87375cc7 and 13047a51, measured on Linux). A plain child gets the group SIGKILL
+// alone. A stream-json child that ignores the SIGTERM dies by the group SIGKILL. Most
+// runs of 87375cc7 and 13047a51 log none for both, and some log "(shutdown)", a race
+// (measured on Linux). claustrum logs none in every run, also after a plain process.kill
+// (claustrum's own). No row of those builds made a private folder for the temp-folder members, so
+// the rows with them are claustrum's own.
 func TestShutdownExitLineOnlyAfterTheSweepTerm(t *testing.T) {
 	sj := []string{"--output-format=stream-json"}
 	// Each id stays at 8 bytes or fewer: LogID cuts a longer id, and then the test of an
