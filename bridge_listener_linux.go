@@ -77,9 +77,9 @@ func namespacesOf(proc string) (string, error) {
 // Last, a peer pid that is no -serve daemon for socket refuses with the kind
 // other_process, and the listener gets nothing (13047a51, measured on Linux with a
 // fake listener of the own uid). The test is the -serve and -socket test of the
-// eviction (runlock.RunsServeFor). Any program name passes. A peer whose command line
-// cannot be read gets other_process. Both, and the place of this test, are
-// claustrum's own, not measured.
+// eviction (runlock.RunsServeFor). Any program name passes, and so does a -socket
+// that names the same file. A peer whose command line cannot be read gets
+// other_process. These, and the place of this test, are claustrum's own, not measured.
 func listenerAnswer(nc net.Conn, socket string) (string, *ownerRejection) {
 	cred, err := listenerPeerCred(nc)
 	if err != nil {

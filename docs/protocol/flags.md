@@ -178,8 +178,8 @@ claustrum: refusing the listener (too_weak): here the check can say no more than
 The first is a daemon in another net namespace, and the second a daemon of another account. The third is a client in
 another user namespace, which cannot read the namespaces of the daemon. Each comes with `1`, `2` and
 `strict` (measured on Linux). The fourth is a listener of the own uid that is no daemon for this socket
-(13047a51, measured on Linux). Claustrum's own: only `-serve` and `-socket` count, so any name passes and a daemon
-without `-socket` is refused. So is a peer with an unreadable command line. The last is a strict value (measured on Linux, macOS and Windows). A client in another pid namespace
+(13047a51, measured on Linux). Claustrum's own: only `-serve` and a `-socket` naming this file count. Any name passes,
+and a peer with no `-socket` or an unreadable command line is refused. The last is a strict value (measured on Linux, macOS and Windows). A client in another pid namespace
 gets `unavailable` on Linux (measured). 13047a51 prints `claude-ssh:` in front. Another mount, uts or ipc namespace
 passes (measured on Linux). A refused listener gets nothing (measured on macOS, on Linux for `other_process`, claustrum's own for the rest).
 Claustrum's own: a failed read of the peer or of the own namespaces answers `unavailable`. The uid test takes the

@@ -49,14 +49,63 @@ func realIsServeCmdline(pid int, socket string) bool {
 }
 
 // RunsServeFor reports whether the /proc/<pid>/cmdline of pid holds a -serve flag and
-// a -socket that names socket, under any program name. It is the test of
-// matchesServeArgv with the base name of the peer's own argv[0], so only the two flags
-// count. The listener check of the bridge uses it. The eviction keeps isServeCmdline.
+// a -socket that names socket, under any program name. The listener check of the
+// bridge uses it. The eviction keeps isServeCmdline. A -socket value passes when its
+// cleaned text equals that of socket, as in matchesServeArgv. It passes too when it
+// names the same file as socket (os.SameFile). A relative value is then read from the
+// working folder of pid, through /proc/<pid>/cwd. The program name and the file
+// compare are claustrum's own, not measured.
 func RunsServeFor(pid int, socket string) bool {
 	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")
 	if err != nil {
 		return false
 	}
 	argv := strings.Split(strings.TrimRight(string(b), "\x00"), "\x00")
-	return matchesServeArgv(argv, socket, filepath.Base(argv[0]))
+	serve, named := serveSocketArgs(argv[1:])
+	if !serve {
+		return false
+	}
+	for _, v := range named {
+		if peerSocketMatches(pid, v, socket) {
+			return true
+		}
+	}
+	return false
+}
+
+// serveSocketArgs reads args in the flag forms of matchesServeArgv. It reports whether
+// they hold -serve or --serve, and gives each value of -socket, --socket, -socket= and
+// --socket=.
+func serveSocketArgs(args []string) (serve bool, named []string) {
+	for i, a := range args {
+		switch {
+		case a == "-serve" || a == "--serve":
+			serve = true
+		case strings.HasPrefix(a, "-socket="):
+			named = append(named, strings.TrimPrefix(a, "-socket="))
+		case strings.HasPrefix(a, "--socket="):
+			named = append(named, strings.TrimPrefix(a, "--socket="))
+		case (a == "-socket" || a == "--socket") && i+1 < len(args):
+			named = append(named, args[i+1])
+		}
+	}
+	return serve, named
+}
+
+// peerSocketMatches reports whether value, a -socket value of pid, names socket: by
+// cleaned text, or by the identity of the file.
+func peerSocketMatches(pid int, value, socket string) bool {
+	if filepath.Clean(value) == filepath.Clean(socket) {
+		return true
+	}
+	path := value
+	if !filepath.IsAbs(path) {
+		path = filepath.Join("/proc", strconv.Itoa(pid), "cwd", path)
+	}
+	theirs, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	ours, err := os.Stat(socket)
+	return err == nil && os.SameFile(theirs, ours)
 }

@@ -332,8 +332,10 @@ func TestListenerAnswerServingPeer(t *testing.T) {
 
 // TestBridgePassesDaemonOfAnotherName: a child of the test binary under another file
 // name, with the argv "<other name> -serve -socket <sock>", is a daemon for the
-// socket. The check answers on and the frame of the bridge reaches it. Any program
-// name passes (claustrum's own, not measured).
+// socket. The check answers on and the frame of the bridge reaches it. So does a
+// child whose -socket is relative to its own working folder, while the bridge names
+// the socket by its absolute path. Any program name and the file compare pass
+// (claustrum's own, not measured).
 func TestBridgePassesDaemonOfAnotherName(t *testing.T) {
 	skipWithoutNamespaceLinks(t)
 	exe, err := os.Executable()
@@ -344,8 +346,24 @@ func TestBridgePassesDaemonOfAnotherName(t *testing.T) {
 	if err := os.Symlink(exe, link); err != nil {
 		t.Fatal(err)
 	}
-	sock := adoptSocketDir(t, "")
-	child := exec.Command(link, "-serve", "-socket", sock)
+	for _, relative := range []bool{false, true} {
+		t.Run(fmt.Sprintf("relative=%v", relative), func(t *testing.T) {
+			sock := adoptSocketDir(t, "")
+			child := exec.Command(link, "-serve", "-socket", sock)
+			if relative {
+				child = exec.Command(link, "-serve", "-socket", filepath.Base(sock))
+				child.Dir = filepath.Dir(sock)
+			}
+			passesDaemonChild(t, child, sock)
+		})
+	}
+}
+
+// passesDaemonChild starts child in the serve-listener mode and runs main -bridge with
+// strict on sock and a server.ping frame on stdin. It wants a pass and the frame at
+// the child.
+func passesDaemonChild(t *testing.T, child *exec.Cmd, sock string) {
+	t.Helper()
 	child.Env = append(os.Environ(), "CLAUSTRUM_TEST_HELPER=serve-listener")
 	out, err := child.StdoutPipe()
 	if err != nil {
