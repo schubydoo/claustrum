@@ -39,8 +39,8 @@ var (
 	// placeOpenEntry opens an entry with no link follow, then reads the flags,
 	// the stat and the file system of that handle. 13047a51 makes these four
 	// calls after the statfs of each folder on the way, also of a FUSE root
-	// (measured on Linux, strace). With no attribute cache the fstat makes a FUSE getattr. The flags
-	// and the stat decide nothing (claustrum's own). os.OpenFile is not used,
+	// (measured on Linux, strace). With no attribute cache the fstat makes a FUSE getattr. The flags,
+	// the stat and the fstatfs answer decide nothing (claustrum's own). os.OpenFile is not used,
 	// because its wrap of the handle makes other calls (from the code).
 	placeOpenEntry = func(path string) error {
 		fd, err := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_PATH, 0)

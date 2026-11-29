@@ -395,7 +395,7 @@ an open that follows no link, then an `F_GETFL`, an fstat and an fstatfs of its 
 on Linux, strace). A FUSE root gets all of them, and no entry below it gets one. The 8 s bound
 counts their stalls together. So three calls of 3 s on a FUSE root give the 8 seconds reason
 (measured on Linux). These parts are claustrum's own, not measured: the same calls on the file,
-one more stat for a link on the way, and a handle whose flags, stat and type decide nothing.
+one more stat for a link on the way, a handle whose flags, stat and type decide nothing, and the unreadable text with its `<error>` when a call on the handle fails.
 
 Not measured: the order of `owner` and `writable` on one entry and of `another_file` and
 `mode`, a link above the three parts, and a file that is not regular (claustrum: `another_file`).
