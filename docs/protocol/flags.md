@@ -384,14 +384,18 @@ The path must end in `srv/<version>/server`, this helper's own version, with no 
 is not connected` on FUSE. For the other calls it is claustrum's own.
 
 A check past 8 s gets the 8 seconds reason. It gets it also when it passes later
-(claustrum's own, not measured). On a stalled FUSE mount 13047a51 prints the line at 8 to
-9 s and exits when the stalled call returns (measured on Linux for `-check-place` and
-`-serve`). claustrum prints the line and waits for the check too. The wait of the other
-modes is claustrum's own. A stalled `-serve` removes its `-token-file` at the bound, before
-the wait (measured on Linux, a stall past 8 s).
+(claustrum's own, not measured). On a stalled FUSE mount 13047a51 prints the line and
+exits at once, while its walk still waits in the stalled call. The process ends when that call
+returns (measured on Linux for `-check-place` and `-serve`, by strace for `-check-place`). claustrum does the same.
+For the other modes it is claustrum's own. A stalled `-serve` removes its `-token-file` at the
+bound, before the exit (measured on Linux, a stall past 8 s).
 
-A known difference (measured on Linux): on a FUSE mount that answers each statfs, or each
-stat of its root, after 5 s, 13047a51 still gives the 8 seconds reason. claustrum waits for the answer and gives the FUSE reason.
+Each folder on the way gets these calls in this order: a stat that follows no link, a statfs,
+an open that follows no link, then an `F_GETFL`, an fstat and an fstatfs of its handle (measured
+on Linux, strace). A FUSE root gets all of them, and no entry below it gets one. The 8 s bound
+counts their stalls together. So three calls of 3 s on a FUSE root give the 8 seconds reason
+(measured on Linux). These parts are claustrum's own, not measured: the same calls on the file,
+one more stat for a link on the way, a handle whose flags, stat and type decide nothing, and the unreadable text with its `<error>` when a call on the handle fails.
 
 Not measured: the order of `owner` and `writable` on one entry and of `another_file` and
 `mode`, a link above the three parts, and a file that is not regular (claustrum: `another_file`).

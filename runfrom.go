@@ -29,23 +29,10 @@ const (
 
 // placeDenial is one refused place: its kind, the path that the line names
 // and the reason. path is empty for not_asked, whose line names no path.
-// settle is set when the check ran past its bound: it answers when the check
-// returns.
 type placeDenial struct {
-	kind   string
-	path   string
-	text   string
-	settle <-chan *placeDenial
-}
-
-// awaitCheck waits for a check that ran past its bound to return. 13047a51
-// prints the line at 8 s and exits only when the stalled call returns
-// (measured on Linux, a stalled FUSE mount). Go cannot stop that call, so
-// claustrum waits for it too.
-func (r *placeDenial) awaitCheck() {
-	if r.settle != nil {
-		<-r.settle
-	}
+	kind string
+	path string
+	text string
 }
 
 // line is the stderr line of the refusal. 13047a51 writes "claude-ssh:" first.
@@ -67,9 +54,8 @@ var placeCheckBound = 8 * time.Second
 // cleaned path: Windows prints a path with "/" with "\" (measured), and the
 // Clean of the other systems is from the code. A check past placeCheckBound
 // is refused (measured on Linux), also when it passes later (claustrum's own,
-// not measured). A known difference (measured on Linux): on a FUSE mount that
-// answers each statfs, or each stat of its root, after 5 s, 13047a51 gives the 8 s
-// text, and claustrum gives the FUSE text.
+// not measured). The bound counts the stalls of all calls together (measured
+// on Linux: three calls of 3 s each on a FUSE root give the 8 s text).
 func examineRunFrom(place, version string) *placeDenial {
 	if place == "" {
 		return &placeDenial{kind: "not_asked", text: notAskedText}
@@ -83,7 +69,10 @@ func examineRunFrom(place, version string) *placeDenial {
 	case r := <-done:
 		return r
 	case <-bound.C:
-		return &placeDenial{kind: "cannot_tell", path: path, text: stalledText, settle: done}
+		// The walk goes on in its goroutine, and nothing waits for it. 13047a51
+		// exits at the bound while its walk thread still waits in the stalled
+		// call (measured on Linux, strace: exit_group from another thread).
+		return &placeDenial{kind: "cannot_tell", path: path, text: stalledText}
 	}
 }
 
@@ -111,7 +100,7 @@ func placeGateRuns(stop, serve, bridge, install bool) bool {
 // -serve runs). The empty value is measured on Linux for -check-place and with no
 // mode. For a serve run it first removes the -token-file, unless that is a folder (13047a51,
 // measured on Linux, a regular file on macOS and Windows). After a stall past
-// 8 s both remove it at the bound, before the wait (measured on Linux).
+// 8 s both remove it at the bound, before the exit (measured on Linux).
 func gateRunFrom(stderr func(string), place, version string, serveRuns bool, tokenFile string) {
 	if place == "" {
 		return
@@ -124,6 +113,5 @@ func gateRunFrom(stderr func(string), place, version string, serveRuns bool, tok
 		removeRefusedTokenFile(tokenFile)
 	}
 	stderr(r.line())
-	r.awaitCheck()
 	osExit(placeRefusedExit)
 }
