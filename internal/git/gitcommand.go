@@ -31,9 +31,8 @@ func gitCommandContext(ctx context.Context, args ...string) *exec.Cmd {
 	return cmd
 }
 
-// dotGitPassedOver is true where the lookup of git skips the daemon's working
-// folder: each call runs the git of a PATH folder, and with none git counts as not
-// found. The measured rules and the cases of claustrum's own are in
+// dotGitPassedOver is true where the lookup of git can skip the daemon's working
+// folder. The measured rules and the cases of claustrum's own are in
 // docs/protocol/git-rules-calls.md, "The git in the working folder (Windows)". A
 // test sets it.
 var dotGitPassedOver = runtime.GOOS == "windows"

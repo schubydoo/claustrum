@@ -172,7 +172,8 @@ Claustrum's own, not measured:
 
 - the pick of the first absolute folder among several that hold a git
 - a git in a relative PATH folder other than the working folder
-- `GODEBUG=execerrdot=0` in the daemon's environment, and a git.bat or git.com file
+- `GODEBUG=execerrdot=0` in the daemon's environment. A git in the working folder then runs (from the code)
+- a git.bat or git.com file
 - a git.exe in the working folder when it is the first PATH entry, a later such entry, such an
   entry with no other git, and the other requests in that case
 - a git.exe in the working folder for `git.status`, `git.list_branches` and
