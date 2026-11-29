@@ -171,6 +171,10 @@ component_management:
         - hostlimit.go
         - hostlimit_linux.go
         - hostlimit_other.go
+        # The endedInstances member of 13047a51 (Linux): the start read of retired.json.
+        - pastinstances.go
+        - pastinstances_linux.go
+        - pastinstances_other.go
         - internal/files/methods_files.go
         - internal/git/methods_git.go
         - internal/git/gitparams.go

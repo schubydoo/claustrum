@@ -49,8 +49,23 @@ The members come in this order:
 | `peerCheck` | The state of the peer check. See [The peer check](#the-peer-check). |
 | `peerCheckBy` | The parts that the check compares. With `"off"` or `"unavailable"` the reply has no such member. |
 | `unattendedLimitMinutes` | The limit of [the host settings file](../DAEMON.md#the-host-settings-file-linux-build-13047a51), while it sets one (`13047a51`, measured on Linux). Its place after `peerCheckBy` is claustrum's own. |
+| `endedInstances` | [Ended instances](#ended-instances-linux-build-13047a51). |
 
 A request for `server.capabilities` does not count as activity for the idle exit of the daemon. Every other request past the auth step counts. The idle exit runs on Linux and macOS only. These three rules are claustrum's own, not measured. See [Orphan-exit self-probe](../DAEMON.md#orphan-exit-self-probe).
+
+### Ended instances (Linux, build `13047a51`)
+
+Measured on Linux: a start reads `retired.json` in the socket folder once, also with no host settings file. `13047a51` wrote no such file in any row, and claustrum writes none.
+
+- The file holds an object whose member `ended` is a list. `endedInstances` comes after `unattendedLimitMinutes` and shows its good items, with `instanceId`, `reason`, `limitMinutes` and `at`.
+- A good item has the reason `unattended_limit`, a `limitMinutes` from 15 to 43200 and an `at` above 0.
+- Its `instanceId` has 32 lowercase hexadecimal characters. A short, an upper-case and a non-hex id drop an item.
+- At most 8 good items show, and the cap counts good items only. A file with no good item shows no list.
+- No file, a folder, a FIFO, mode 0000 and any link show no member. A link is not opened.
+- A hard link and mode 0400 are read. A file of 65536 bytes is read, and one of 65537 is not.
+- Garbage, an empty file and an object with no `ended` show none either.
+
+Claustrum's own, not measured: the place after `peerCheckBy`, the order of the file and the last 8 by place. With no good item the member is absent. A negative `at` and a longer id drop an item. A member of another type drops its item. The open adds `O_NOFOLLOW`, and the open file gets a kind test. macOS and Windows read no file. The read beside a socket of any path and the exact match of keys are claustrum's own too.
 
 ### Features
 

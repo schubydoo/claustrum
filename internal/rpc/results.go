@@ -38,6 +38,19 @@ type CapabilitiesReply struct {
 	// comes after peerCheck, and only while a limit is set (13047a51, measured on
 	// Linux). Its place after peerCheckBy is claustrum's own, not measured.
 	Limit int `json:"unattendedLimitMinutes,omitempty"`
+	// Past lists the ended instances of retired.json in the run folder. It comes after
+	// unattendedLimitMinutes, and with no file it is absent (13047a51, measured on Linux).
+	// Its place after peerCheckBy is claustrum's own, not measured.
+	Past []PastInstance `json:"endedInstances,omitempty"`
+}
+
+// PastInstance is one item of endedInstances, with its members in the order of
+// 13047a51 (measured on Linux).
+type PastInstance struct {
+	ID      string `json:"instanceId"`
+	Reason  string `json:"reason"`
+	Minutes int    `json:"limitMinutes"`
+	At      int64  `json:"at"`
 }
 
 type StatReply struct {

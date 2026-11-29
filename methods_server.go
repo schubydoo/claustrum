@@ -180,6 +180,7 @@ func (s *server) handleServer(c *conn.Conn, req *request) *rpc.Response {
 			PeerCheck:   s.peerCheckAnswer(),
 			PeerCheckBy: s.peerCheckByAnswer(),
 			Limit:       s.hostLimit.minutes,
+			Past:        s.pastInstances,
 		}))
 	case methodShutdown:
 		// The reply is {"ok":true}, but it reaches the client only when its write

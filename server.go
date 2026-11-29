@@ -89,6 +89,10 @@ type server struct {
 	// It is set before the first connection and never changes.
 	hostLimit hostLimit
 
+	// pastInstances are the good entries of retired.json, read once at the start
+	// (pastinstances.go). It is set before the first connection and never changes.
+	pastInstances []rpc.PastInstance
+
 	mu           sync.Mutex
 	conns        map[*conn.Conn]struct{}
 	stopsGone    int // connections that sent server.shutdown and left conns, for the cleanup count
@@ -433,6 +437,9 @@ func newServerOnSocket(socket, token, metricsAddr string, wlopt wirelog.Options,
 	}
 
 	_ = os.Remove(socket) // clear a stale socket
+	// 13047a51 opens retired.json after the unlink of the old socket (strace, measured
+	// on Linux).
+	past := readPastInstancesAtStart(socket)
 	ln, err := sockroute.Listen(socket)
 	if err != nil {
 		return nil, fmt.Errorf("listen unix: %v", err)
@@ -499,6 +506,7 @@ func newServerOnSocket(socket, token, metricsAddr string, wlopt wirelog.Options,
 		stopLateLock:  claim.StopLate,
 		instanceID:    instanceID,
 		startedAt:     startedAt,
+		pastInstances: past,
 		gitShadow:     git.NewShadowHost(supervisor.ExecChildRunDir(socket)),
 
 		peerCheck: gate,
