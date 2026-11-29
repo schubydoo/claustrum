@@ -9,9 +9,11 @@ import (
 )
 
 // The layout of the rows: baseRepo is <base>\H\repo with a plain folder H, and the
-// gone leaf has no .claude folder above it. At the branch step H is renamed and a
-// junction to a second repository takes its place. 13047a51 and 87375cc7 most often
-// keep that ref and answer "branchKept":true (measured on Windows). The rename passes,
+// gone leaf has no .claude folder above it. In the rows H is renamed right after the
+// first rev-parse --show-toplevel, and a junction to a second repository takes its
+// place. 13047a51 and 87375cc7 most often keep that ref and answer "branchKept":true
+// (measured on Windows). This test renames H at the branch step (claustrum's own,
+// a hook of the test). The rename passes,
 // the move is seen, and the second repository stays whole. Mutation: in
 // removeGoneWorktree, drop the closeRemoveHold call before the branch step (the
 // rename fails).
