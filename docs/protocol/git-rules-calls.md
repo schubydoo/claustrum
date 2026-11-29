@@ -154,9 +154,9 @@ never runs. With a git in a PATH folder too, each call runs the git of a PATH fo
 `git.worktree_create`, `git.info`, `git.list_branches` and `git.worktree_remove` then work on the
 repository (`87375cc7` and `13047a51`, measured on Windows).
 
-With no git in a PATH folder, git counts as not found. Nothing is created or removed. These are the
-replies for a repository with a worktree, the same as with no git anywhere (`87375cc7` and
-`13047a51`, measured on Windows):
+With no git in a PATH folder, git counts as not found for the requests in the table. Nothing is
+created or removed. These are the replies for a repository with a worktree, the same as with no
+git anywhere (`87375cc7` and `13047a51`, measured on Windows):
 
 | Method | Reply |
 |--------|-------|
@@ -172,6 +172,11 @@ Claustrum's own, not measured:
 - the pick of the first absolute folder among several that hold a git
 - a git in a relative PATH folder other than the working folder
 - no start test before the remove reply with no git
+- the no-git answer of every other request that tests for git in this state. These are
+  `git.worktree_remove` of a gone worktree, both create and remove with `worktreeRoot`, and
+  each request with `"shadowDirOff":true`
+- a remove with `worktreeRoot` then answers `failed to remove worktree: cannot determine the
+  repository's work tree: exec: "git": executable file not found in %PATH%` (from the code)
 - Linux and macOS keep the lookup of Go, which refuses a git that PATH finds relative to the
   working folder
 
