@@ -413,8 +413,8 @@ func TestCheckPlaceLinuxUnreadable(t *testing.T) {
 		"`"+f.srvDir+"`, on the way to the helper, cannot be checked: permission denied")
 }
 
-// TestCheckPlaceLinuxFailedOpen pins that a failed open of an entry, or a
-// failed call on its handle, gives the cannot_tell text of claustrum's own.
+// TestCheckPlaceLinuxFailedOpen pins that an error of placeOpenEntry gives the
+// cannot_tell text of claustrum's own.
 func TestCheckPlaceLinuxFailedOpen(t *testing.T) {
 	f := newPlaceFixture(t)
 	placeOpenEntry = func(p string) error {
