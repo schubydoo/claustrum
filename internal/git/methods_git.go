@@ -3516,10 +3516,10 @@ func gitWorktreeRemoveLocked(req *gitCall, p *gitParams, repo string) rpc.Respon
 			// measured. A stray commondir whose content is not ".", "./" or "./." answers
 			// so too, with a bad HEAD and a good one (`b3081b51`, measured on Linux,
 			// macOS and Windows). On Windows a stray commondir that is not a small plain
-			// file answers so too (removeNamesStrayFile). Every other refusal keeps the
-			// lock-check text (not measured on b3081b51).
-			// So does a failed stat of the git directory (gitDirTrust.statFailed,
-			// 87375cc7, measured on Windows).
+			// file answers so too (removeNamesStrayFile). A failed stat of the git
+			// directory answers so too (gitDirTrust.statFailed, 87375cc7, measured on
+			// Windows with "shadowDirOff":true for a junction to a UNC path). Every other refusal keeps the lock-check text (not measured on
+			// b3081b51).
 			if strings.HasSuffix(t.refusal, strayShapeTail) || strings.HasSuffix(t.refusal, strayContentTail) ||
 				(removeNamesStrayFile && strings.HasSuffix(t.refusal, strayFileTail)) || t.statFailed {
 				return refuse("failed to remove worktree: could not check whether " + p.WorktreePath + " is locked: " + t.refusal)
@@ -4223,7 +4223,8 @@ func removeGoneWorktree(req *gitCall, p *gitParams, repo, path string) rpc.Respo
 		}
 		t := requestGitDirTrust(repo, false)
 		// A failed stat of the git directory puts its text after a colon
-		// (gitDirTrust.statFailed, 87375cc7, measured on Windows).
+		// (gitDirTrust.statFailed, 87375cc7, measured on Windows with "shadowDirOff":true
+		// for a junction to a UNC path).
 		if t.verdict == gitDirRefused && t.statFailed {
 			return refuse("failed to remove worktree: could not check whether " + p.WorktreePath + " is locked: " + t.refusal)
 		}
