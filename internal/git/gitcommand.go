@@ -13,7 +13,7 @@ import (
 // gitCommand is exec.Command of git by its bare name, with a git in a session
 // folder passed over (sessiondirs.PickGit). Every git call of the git methods
 // starts through it or through gitCommandContext. A git that only the working
-// folder holds, and that no PATH entry names, runs no call (passOverDotGit). With
+// folder holds, and that no absolute PATH entry names, runs no call (passOverDotGit). With
 // no git on the PATH of the daemon it runs the git of the login-shell PATH
 // (ShellPathGit).
 func gitCommand(args ...string) *exec.Cmd {
