@@ -116,7 +116,7 @@ func (p *Proc) settleLeftGroupHeld(drained <-chan struct{}) time.Time {
 // sends one more also after the 1.5 s SIGKILL of a Claude Code (measured on Linux). That
 // it comes before the reap there, and the kill for a launcher after the 1.5 s SIGKILL,
 // are claustrum's own, not measured. With
-// -keep-children it sends nothing. It logs no line, also after a refused kill
+// -keep-children it sends nothing (claustrum's own). It logs no line, also after a refused kill
 // (claustrum's own, not measured). It takes the claim, so no later kill of the end goes.
 func (p *Proc) killAfterSweepKill(pid int) {
 	p.mu.Lock()
@@ -131,7 +131,7 @@ func (p *Proc) killAfterSweepKill(pid int) {
 // killAfterStayKill runs after the unattended end sent its group SIGKILL to a child
 // that stayed at the SIGTERM. For a Claude Code child it sends one more group SIGKILL
 // at once, before the reap, while the zombie leader holds the group number. 13047a51
-// sends that second SIGKILL a few milliseconds after the first, right before the reap
+// sends that second SIGKILL after the first, right before the reap
 // (measured on Linux).
 // It takes the claim, so no later kill of the end goes. It logs no line. Claustrum's
 // own, not measured: none goes to a launcher or a leader with no own group. None goes

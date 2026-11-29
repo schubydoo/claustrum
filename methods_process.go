@@ -202,7 +202,7 @@ const claudeAloneText = "invalid process.spawn: envOnlyIfSent goes with a start 
 // (measured on Linux, macOS and Windows), also with a pty object (measured on Linux)
 // or a linkBound object (measured on Linux, and on Windows for ccd-cli.exe). On Windows a command named
 // ccd-cli.exe gets this refusal (measured). A command in a folder named ccd-cli, and
-// on Windows one named ccd-cli with no extension, pass. A ccd-cli spawn with a
+// on Windows one named ccd-cli with no extension, pass (claustrum's own). A ccd-cli spawn with a
 // linkBound object, and on Linux and macOS a ccd-cli or launcher spawn with a keyed
 // pty, get this refusal (claustrum's own). An empty list counts as absent (measured on Linux,
 // macOS and Windows).
@@ -454,8 +454,8 @@ func (s *server) processSpawn(c *conn.Conn, req *request) rpc.Response {
 			return *bad
 		}
 		// The envOnlyIfSent test comes after the launcher shape and pty key tests
-		// (13047a51, measured on Windows). A launcher spawn with linkBound and a list
-		// gets the linkBound text (measured on Linux). The order of those two tests,
+		// (13047a51, measured on Windows). A launcherSuppliesCli spawn with linkBound and
+		// a list gets the linkBound text (measured on Linux). The order of those two tests,
 		// and the place against the command test and the other tests, are claustrum's
 		// own, not measured.
 		if bad := claudeAloneRefusal(req, &p); bad != nil {

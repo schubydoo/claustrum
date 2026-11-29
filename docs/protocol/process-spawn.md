@@ -92,10 +92,10 @@ On Linux and macOS the end of `13047a51` itself sends no group `SIGKILL` after a
 
 After the group `SIGKILL` of the end to a Claude Code that stayed, [the end of its group](#the-group-of-an-exited-claude-code-build-13047a51) still runs (`13047a51`, measured):
 
-- Linux: one more group `SIGKILL`, a few milliseconds after the first, before the reap.
-- macOS: the probe `kill(-<group>, 0)`, which delivers no signal, a few milliseconds after the `SIGKILL`. No `SIGKILL` follows.
+- Linux: one more group `SIGKILL` after the first, before the reap.
+- macOS: the probe `kill(-<group>, 0)`, which delivers no signal, after the `SIGKILL`. No `SIGKILL` follows.
 
-claustrum's own, not measured: neither goes to a launcher or after the shutdown began. On Linux none goes after a refused `SIGKILL`, a temp-root kill, a claim of another path such as a client `KILL`, or with `-keep-children`. On macOS the probe comes right after the reap, and no `SIGKILL` follows a probe that finds the group.
+claustrum's own, not measured: neither goes to a launcher or after the shutdown began. On Linux none goes after a refused `SIGKILL`, a temp-root kill, a claim of another path such as a client `KILL`, or with `-keep-children`. On macOS the probe comes right after the reap, and no `SIGKILL` follows a probe that finds the group. The macOS probe also goes after a refused `SIGKILL`, a temp-root kill or a claim of another path, and with `-keep-children` before a shutdown.
 
 #### A refused `SIGTERM`
 
@@ -134,7 +134,7 @@ A listed name reaches the child only from `env`, so a daemon value of it goes (m
 - On Windows `ccd-cli.exe` gets that text, and a `launcher` with a `launcherCheck` gets `-32004` (measured). No Windows row starts a child with a list.
 - An empty list counts as absent (measured on Linux, macOS and Windows).
 
-The test comes after the launcher shape and `pty` key tests (measured on Windows). A `launcher` spawn with `linkBound` and a list gets the `linkBound` text (measured on Linux). It comes after the `gitRead` combine test (measured on Linux and Windows) and before the `gitRead` args test (measured on Linux). Other places, such as after `Command is required` and the order against that `linkBound` test, are claustrum's own.
+The test comes after the launcher shape and `pty` key tests (measured on Windows). A `launcherSuppliesCli` spawn with `linkBound` and a list gets the `linkBound` text (measured on Linux). It comes after the `gitRead` combine test (measured on Linux and Windows) and before the `gitRead` args test (measured on Linux). Other places, such as after `Command is required` and the order against that `linkBound` test, are claustrum's own.
 
 #### claustrum's own rules of the list
 
