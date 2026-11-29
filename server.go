@@ -441,7 +441,8 @@ func newServerOnSocket(socket, token, metricsAddr string, wlopt wirelog.Options,
 
 	_ = os.Remove(socket) // clear a stale socket
 	// 13047a51 opens retired.json after the unlink of the old socket (strace, measured
-	// on Linux).
+	// on Linux). It opens it after a stat shows the new socket (measured on Linux).
+	// The read before the socket exists is claustrum's own.
 	past := readPastInstancesAtStart(socket)
 	ln, err := sockroute.Listen(socket)
 	if err != nil {
