@@ -92,8 +92,8 @@ func stubExecChildExit(t *testing.T) {
 
 // TestExecChildTrampolineExitsWith127 runs the trampoline through TestMain in a copy of
 // this test binary, with the real execChildExit. A target that cannot be exec'd and a
-// short argv both end the copy with exit 127. The first one also writes its
-// "fork/exec <path>: <err>" text to the exec-error pipe at fd 3.
+// short argv both end the copy with exit 127. The first one also writes its errno and
+// its "fork/exec <path>: <err>" text to the exec-error pipe at fd 3.
 func TestExecChildTrampolineExitsWith127(t *testing.T) {
 	self, err := os.Executable()
 	if err != nil {
@@ -104,7 +104,7 @@ func TestExecChildTrampolineExitsWith127(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{[]string{execChildFlag, target, "target"}, "fork/exec " + target + ": no such file or directory"},
+		{[]string{execChildFlag, target, "target"}, string(execChildErrorBytes(syscall.ENOENT, "fork/exec "+target+": no such file or directory"))},
 		{[]string{execChildFlag, target}, ""},
 	} {
 		r, w, err := os.Pipe()

@@ -3,6 +3,8 @@
 package supervisor
 
 import (
+	"encoding/binary"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -29,7 +31,7 @@ import (
 // Because the re-exec'd trampoline is itself a valid binary, exec.Cmd.Start's own
 // exec-error pipe reports the trampoline's exec, not the target's. So the trampoline
 // carries a second exec-error pipe (fd execErrExtraFD): on a target exec failure it writes
-// the exact Go-style "fork/exec <path>: <err>" string and exits, and the parent surfaces
+// the errno and the exact Go-style "fork/exec <path>: <err>" string and exits, and the parent surfaces
 // that as the spawn error frame — byte-identical to a direct exec.Cmd.Start failure; on
 // success the pipe is closed by CLOEXEC and the parent reads EOF. So a non-runnable target
 // still yields the same -32603 fork/exec frame, never a spurious success.
@@ -79,8 +81,8 @@ func MaybeRunExecChild() {
 // argv[0] is the path to exec (resolved by the parent), argv[1:] is the target's own argv
 // (argv[1] is its argv[0]). It marks the exec-error fd CLOEXEC (so a successful exec closes
 // it and the parent reads EOF), restores the held Go env, stamps CLAUDE_SSH_CHILD from THIS
-// process, then execs the target in place. On exec failure it writes the Go-style
-// "fork/exec <path>: <err>" to the exec-error fd so the parent can surface it as the spawn
+// process, then execs the target in place. On exec failure it writes the errno and the
+// Go-style "fork/exec <path>: <err>" to the exec-error fd so the parent can surface it as the spawn
 // error, then exits 127. Never returns on success.
 func runExecChild(argv []string) {
 	if len(argv) < 2 {
@@ -95,9 +97,19 @@ func runExecChild(argv []string) {
 	err := execChildExec(argv[0], argv[1:], env)
 	// Only reached when the target exec failed. Report it exactly as exec.Cmd.Start would
 	// (os.PathError{Op:"fork/exec", Path, Err}) so the parent's frame matches a direct
-	// spawn, then exit with the shell "cannot exec" code.
-	_, _ = syscall.Write(execErrExtraFD, []byte(fmt.Sprintf("fork/exec %s: %s", argv[0], err)))
+	// spawn, then exit with the shell "cannot exec" code. The errno goes first, so the
+	// parent can tell the reason of the failure (ReadExecChildError).
+	_, _ = syscall.Write(execErrExtraFD, execChildErrorBytes(err, fmt.Sprintf("fork/exec %s: %s", argv[0], err)))
 	execChildExit(127)
+}
+
+// execChildErrorBytes is the message that the trampoline writes to the exec-error pipe:
+// the errno of err in execErrnoLen bytes (0 when err holds none), then text.
+func execChildErrorBytes(err error, text string) []byte {
+	var errno syscall.Errno
+	_ = errors.As(err, &errno)
+	b := binary.BigEndian.AppendUint32(make([]byte, 0, execErrnoLen+len(text)), uint32(errno))
+	return append(b, text...)
 }
 
 // childIdentity is "<pid>:<start>" — this process's pid and its start-time token, the
