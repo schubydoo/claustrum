@@ -18,7 +18,7 @@ import (
 // and a git in the working folder, the lookup gives exec.ErrDot. The git methods
 // then give their replies with no git (87375cc7 and 13047a51, measured on Windows).
 // With a git in an absolute PATH folder too, the create and git.info run the git of
-// a PATH folder, and the git in the working folder never runs (measured on
+// a PATH folder, and the git in the working folder does not run (measured on
 // Windows). git.status there and the lookup of Go on Linux and macOS are
 // claustrum's own, not measured. Mutation: make lookGit keep
 // exec.ErrDot, and the rows with no PATH git answer worktree_add_failed or the text
