@@ -381,8 +381,7 @@ func gitInfo(req *gitCall) rpc.Response {
 	// With no git in the PATH of the daemon, 5fd08069 answers "no repository"
 	// with no member, runs no test and logs no line about git (measured on Linux,
 	// 3 of 3 runs). After a git.list_branches, 87375cc7 makes nothing in git-shadow
-	// there (measured on Linux). Neither do git.list_branches and git.status (gitListBranches, gitStatus). On
-	// Windows git.status runs a start test and keeps no failure (statusNoGitRunsTest).
+	// there (measured on Linux). On Windows git.status runs a start test and keeps no failure (statusNoGitRunsTest).
 	// A request with "shadowDirOff":true is not measured either, and it keeps its answer. The
 	// settingsControl member follows the state of the daemon: a daemon that
 	// passed its test before it lost git is not measured.
