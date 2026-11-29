@@ -384,7 +384,7 @@ The path must end in `srv/<version>/server`, this helper's own version, with no 
 is not connected` on FUSE. For the other calls it is claustrum's own.
 
 A check past 8 s gets the 8 seconds reason. It gets it also when it passes later
-(claustrum's own, not measured). On a stalled FUSE mount 13047a51 prints the line at 8 s and
+(claustrum's own, not measured). On a stalled FUSE mount 13047a51 prints the line and
 exits at once, while its walk still waits in the stalled call. The process ends when that call
 returns (measured on Linux for `-check-place` and `-serve`, by strace for `-check-place`). claustrum does the same.
 For the other modes it is claustrum's own. A stalled `-serve` removes its `-token-file` at the
