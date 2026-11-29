@@ -1308,11 +1308,12 @@ func runWorktreeCheckout(ctx context.Context, u gitUse, leaf, workTree, gitDir, 
 			return stderr, drained, 0, errGitDirNotReal, nil
 		}
 		// The settle step runs after a checkout that exited 0 in time, when
-		// settle is set: in the state shadow, and with the member outside the
-		// state fallback-git (c9125eb8 and b3081b51, measured on Linux). In the
-		// state fallback-git without the member it is set too (c9125eb8 and
-		// 4c111e86, measured on Linux). On macOS and Windows both are
-		// claustrum's own, not measured. In the state fallback-git with the
+		// settle is set: in the state shadow (683cc6a9, Linux, macOS and
+		// Windows), and with the member outside the state fallback-git
+		// (c9125eb8 and b3081b51, measured on Linux, and 87375cc7 on Windows,
+		// claustrum's own on macOS). In the state fallback-git without the
+		// member it is set too (c9125eb8 and 4c111e86, measured on Linux,
+		// claustrum's own on macOS and Windows). In the state fallback-git with the
 		// member, and after a drain overrun, no call runs (claustrum's own, not
 		// measured).
 		if err == nil && settle {
