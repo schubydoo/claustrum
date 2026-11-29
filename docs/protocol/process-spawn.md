@@ -67,7 +67,7 @@ The daemon ends an armed child that had no connection for a time. The spawn logs
 
 - The close of the last connection starts the clock. A client that dies counts at once. A [reattach](process-reattach.md) clears the clock.
 - A check runs each quarter of the time, counted from the spawn. Closes at 1, 20 and 37 s end at 75, 90 and 105 s, and 61 ends at 76.25 s. The end comes at the first check after the whole time.
-- Linux and macOS: `SIGTERM` to the child only. The daemon waits until the child leaves, at most 7 s. Then `SIGKILL` goes to its group, also after the child left. No `SIGHUP` goes out.
+- Linux and macOS: `SIGTERM` to the child only. The daemon waits until the child leaves, at most 7 s. A child that is still there then gets `SIGKILL` to its group. No `SIGHUP` goes out. For a child that left, see [below](#a-child-that-left-at-the-sigterm-build-13047a51).
 - Windows: the `SIGTERM` is the end of the [job](process-kill.md#windows-child-trees). The child leaves at once with code 1.
 - One of these lines comes before the exited line, which ends in `asked to end by this daemon (unattended)`. The stayed line is measured on Linux and macOS.
 - A refused group `SIGKILL` gives the third line in place of the second (measured on Linux). On macOS, and after an error other than `EPERM`, the line is claustrum's own, not measured.
@@ -79,6 +79,19 @@ The daemon ends an armed child that had no connection for a time. The spawn logs
 [process.Manager] Process <id>: no connection attached for <time>: it stayed at SIGTERM, and its group was killed
 [process.Manager] Process <id>: no connection attached for <time>: it stayed at SIGTERM, and its group could not be killed
 ```
+
+#### A child that left at the `SIGTERM` (build `13047a51`)
+
+On Linux and macOS `13047a51` sends no group `SIGKILL` after a child that left at the `SIGTERM` of the end (measured). A process that it left in its group lives on. `87375cc7` sends that `SIGKILL` (measured).
+
+- `CLAUDE_SSH_LEAVE_GROUPS=1` does not change this (measured on Linux and macOS).
+- A Claude Code that left still gets [the end of its group](#the-group-of-an-exited-claude-code-build-13047a51) (measured on Linux and macOS). With `CLAUDE_SSH_LEAVE_GROUPS=1` its member lives on (measured on macOS, claustrum's own on Linux).
+- On Windows no row of `13047a51` shows this end. claustrum keeps the job end of `87375cc7` there.
+
+Two differences from `13047a51` are claustrum's own. Both come after the group `SIGKILL` of a Claude Code that stayed:
+
+- On macOS `13047a51` then sends the probe `kill(-<group>, 0)`, which delivers no signal. claustrum sends no probe there.
+- On Linux `13047a51` sends that group `SIGKILL` twice, 1.6 ms apart. claustrum sends it once.
 
 #### A refused `SIGTERM`
 

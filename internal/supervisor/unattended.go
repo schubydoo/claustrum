@@ -23,7 +23,10 @@ import (
 //   - A check runs each step of unattendedTick, counted from the spawn. The end comes
 //     at the first step with no connection for the whole time.
 //   - The end, Linux and macOS (measured there): SIGTERM to the child only, and a wait until it
-//     leaves, at most 7 s. Then SIGKILL goes to its group, also after the child left.
+//     leaves, at most 7 s. A child that is still there then gets the group SIGKILL.
+//     13047a51: the end itself sends no group SIGKILL after a child that left at the
+//     SIGTERM. For a plain spawn, what it left in its group lives on (measured on Linux
+//     and macOS). 87375cc7 sent one.
 //   - The end, Windows (measured there): the SIGTERM ends the job, and the child leaves.
 //   - A SIGTERM refused with EPERM, Linux and macOS (measured there with the value 60): one line at the
 //     first refusal, and no SIGKILL. Each later step with no connection for the whole
@@ -152,8 +155,7 @@ func (m *Manager) watchUnheld(p *Proc, h unheldHooks) {
 // exits by itself just before that can still get killedBy "unattended" and the left
 // line: a terminate call on an exited child counts as a delivery. No signal leaves
 // the handle or the job of that child (claustrum's own, not measured). A closed gate
-// sends nothing and logs nothing. The group SIGKILL of a child that left comes from
-// killGroupOnUnheldExit.
+// sends nothing and logs nothing. A child that left gets no group SIGKILL of this end.
 //
 // Under p.mu, right before the SIGTERM, the end tests the shutdown and the clock at
 // now again. After the shutdown began it sends nothing. After a reattach it sends
@@ -213,16 +215,13 @@ func (m *Manager) endUnheld(p *Proc, now time.Time, grace time.Duration) (again 
 	return false
 }
 
-// killGroupOnUnheldExit runs in the exit goroutine of an armed child, before the
-// reap. It waits for the exit of a child that is not reaped yet. Then it sends
-// SIGKILL to the group of a child that endUnheld sent SIGTERM and did not kill. 87375cc7 sends
-// it 1.4 to 52 ms after such a child left (measured on Linux and macOS). The group must be the
-// one that the spawn made, as in killGroupOnTempRootExit. Then it closes unheldGate.
-// Where the exit cannot be seen without a reap (Windows), it sends nothing and leaves
-// the gate open: the exit goroutine closes it after the reap, and there the end
-// signals the child by its handle. Once the shutdown began, it sends nothing
-// (claustrum's own).
-func (p *Proc) killGroupOnUnheldExit() {
+// closeUnheldGateOnExit runs in the exit goroutine of an armed child, before the
+// reap. It waits for the exit of a child that is not reaped yet, and then closes
+// unheldGate. It sends no signal. The end of 13047a51 itself sends no group SIGKILL
+// after a child that left at its SIGTERM (measured on Linux and macOS). Where the exit
+// cannot be seen without a reap (Windows), it leaves the gate open: the exit goroutine
+// closes it after the reap, and there the end signals the child by its handle.
+func (p *Proc) closeUnheldGateOnExit() {
 	if p.cmd == nil || p.cmd.Process == nil {
 		p.unheldGate.Close()
 		return
@@ -231,17 +230,6 @@ func (p *Proc) killGroupOnUnheldExit() {
 		return
 	}
 	seen := exitSeenUnreaped(p.cmd.Process.Pid)
-	if seen {
-		p.unheldGate.Do(func() {
-			p.mu.Lock()
-			defer p.mu.Unlock()
-			if !p.unheldTermed || p.unheldKilled.Load() || p.stopsBegan.Load() || !groupMadeAtSpawn(p.cmd.Process.Pid) {
-				return
-			}
-			_ = signalGroup(p.group, p.cmd.Process, "KILL")
-			p.unheldKilled.Store(true)
-		})
-	}
 	if seen && p.unheldExitSeen != nil {
 		p.unheldExitSeen(p)
 	}

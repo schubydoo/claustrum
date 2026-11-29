@@ -148,8 +148,9 @@ func runHelper(mode string, args []string) int {
 		time.Sleep(60 * time.Second)
 	case "group-leader":
 		// A launcher: args are the command, a pid file, the shape of its member (hold,
-		// closed or none), the member's kind (exit or ignore) and "stay" or "go". The
-		// member writes the pid file once its SIGTERM handling is set.
+		// closed or none), the member's kind (exit or ignore) and "stay", "ignore" or
+		// "go". With "ignore" the leader ignores SIGTERM and stays. The member writes
+		// the pid file once its SIGTERM handling is set.
 		if args[2] != "none" {
 			exe, err := os.Executable()
 			if err != nil {
@@ -187,8 +188,11 @@ func runHelper(mode string, args []string) int {
 				}
 			}
 		}
+		if args[4] == "ignore" {
+			ignoreSigterm()
+		}
 		fmt.Print("ready\n")
-		if args[4] == "stay" {
+		if args[4] == "stay" || args[4] == "ignore" {
 			time.Sleep(60 * time.Second)
 		}
 	case "group-member":
