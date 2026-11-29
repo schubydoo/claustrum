@@ -358,12 +358,12 @@ func TestTrampolineStartFailureDirectStartRuns(t *testing.T) {
 }
 
 // checkShutdownExitLine asks for the exited line of a child that the shutdown sweep
-// sent SIGTERM first (askedFirst) where quietEveryShutdownExit is off (Linux). It asks
-// for no exited line of a child that got only the group SIGKILL, and for none where
+// sent SIGTERM first and that exited on it (logged) where quietEveryShutdownExit is off
+// (Linux). It asks for no exited line of any other child, and for none where
 // quietEveryShutdownExit is on (macOS).
-func checkShutdownExitLine(t *testing.T, logs, line string, askedFirst bool) {
+func checkShutdownExitLine(t *testing.T, logs, line string, logged bool) {
 	t.Helper()
-	if quietEveryShutdownExit || !askedFirst {
+	if quietEveryShutdownExit || !logged {
 		if head, _, _ := strings.Cut(line, " exited "); strings.Contains(logs, head+" exited") {
 			t.Errorf("log = %q\nwant no exited line of %q", logs, head)
 		}
@@ -375,8 +375,10 @@ func checkShutdownExitLine(t *testing.T, logs, line string, askedFirst bool) {
 }
 
 // TestShutdownExitQuietBySystem pins the switch of each system and both of its
-// values. On Linux only a child that the shutdown sweep sent SIGTERM first logs its
-// exited line (87375cc7 and 13047a51, measured on Linux). On macOS it logs almost none
+// values. On Linux a child that the shutdown sweep sent SIGTERM first and that
+// exited on it logs its exited line (87375cc7 and 13047a51, measured on Linux). One
+// that died by the group SIGKILL logs none (most runs of 87375cc7 and 13047a51,
+// measured on Linux, and some log "(shutdown)", a race). On macOS it logs almost none
 // (4c111e86, measured on macOS). A sent temp_root SIGTERM drops the line on both
 // (4c111e86, measured on Linux, and macOS is claustrum's own).
 func TestShutdownExitQuietBySystem(t *testing.T) {
@@ -385,19 +387,21 @@ func TestShutdownExitQuietBySystem(t *testing.T) {
 		t.Errorf("quietEveryShutdownExit on %s = %v, want %v", runtime.GOOS, quietEveryShutdownExit, w)
 	}
 	for _, c := range []struct {
-		ended, askedFirst, tempRoot, quietAll, want bool
+		ended, askedFirst, tempRoot, quietAll, sigKilled, want bool
 	}{
-		{false, false, false, true, false},
-		{false, false, true, true, false},
-		{false, true, false, false, false},
-		{true, false, false, false, true},
-		{true, true, false, false, false},
-		{true, true, false, true, true},
-		{true, true, true, false, true},
-		{true, true, true, true, true},
+		{false, false, false, true, false, false},
+		{false, false, true, true, false, false},
+		{false, true, false, false, false, false},
+		{false, true, false, false, true, false},
+		{true, false, false, false, false, true},
+		{true, true, false, false, false, false},
+		{true, true, false, false, true, true},
+		{true, true, false, true, false, true},
+		{true, true, true, false, false, true},
+		{true, true, true, true, false, true},
 	} {
-		if got := shutdownExitQuiet(c.ended, c.askedFirst, c.tempRoot, c.quietAll); got != c.want {
-			t.Errorf("shutdownExitQuiet(%v, %v, %v, %v) = %v, want %v", c.ended, c.askedFirst, c.tempRoot, c.quietAll, got, c.want)
+		if got := shutdownExitQuiet(c.ended, c.askedFirst, c.tempRoot, c.quietAll, c.sigKilled); got != c.want {
+			t.Errorf("shutdownExitQuiet(%v, %v, %v, %v, %v) = %v, want %v", c.ended, c.askedFirst, c.tempRoot, c.quietAll, c.sigKilled, got, c.want)
 		}
 	}
 }

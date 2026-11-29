@@ -275,39 +275,56 @@ func TestShutdownDuringLostTempRootEndLogsNoExitLine(t *testing.T) {
 	}
 }
 
-// TestShutdownExitLineOnlyAfterTheSweepTerm: at a shutdown only a child that the sweep
-// sends SIGTERM first, a stream-json one, logs its exited line. A plain child gets the
-// group SIGKILL alone and logs none. The temp-folder members change neither (87375cc7
-// and 13047a51, measured on Linux).
+// TestShutdownExitLineOnlyAfterTheSweepTerm: at a shutdown a child that the sweep
+// sends SIGTERM first, a stream-json one, and that exits on it logs its exited line. A
+// plain child gets the group SIGKILL alone and logs none. The temp-folder members change
+// neither (87375cc7 and 13047a51, measured on Linux). A stream-json child that ignores
+// the SIGTERM and dies by the group SIGKILL logs none, also after a plain process.kill.
+// Most runs of 87375cc7 and 13047a51 log none there, and some log "(shutdown)", a race
+// (measured on Linux).
 func TestShutdownExitLineOnlyAfterTheSweepTerm(t *testing.T) {
+	sj := []string{"--output-format=stream-json"}
+	// Each id stays at 8 bytes or fewer: LogID cuts a longer id, and then the test of an
+	// absent line finds no line.
 	for _, c := range []struct {
-		id    string
-		ask   TempRootAsk
-		mode  string
-		args  []string
-		asked bool
+		id     string
+		ask    TempRootAsk
+		mode   string
+		args   []string
+		kill   bool
+		logged bool
+		line   string
 	}{
-		{"plain", TempRootAsk{}, "ignore-term", nil, false},
-		{"plaintr", TempRootAsk{Folder: true, End: true}, "ignore-term", nil, false},
-		{"asked", TempRootAsk{}, "term-exit0", []string{"--output-format=stream-json"}, true},
-		{"askedtr", TempRootAsk{Folder: true, End: true}, "term-exit0", []string{"--output-format=stream-json"}, true},
+		{"plain", TempRootAsk{}, "ignore-term", nil, false, false, ""},
+		{"plaintr", TempRootAsk{Folder: true, End: true}, "ignore-term", nil, false, false, ""},
+		{"asked", TempRootAsk{}, "term-exit0", sj, false, true, "exited with code 0, asked to end by this daemon (shutdown)"},
+		{"askedtr", TempRootAsk{Folder: true, End: true}, "term-exit0", sj, false, true, "exited with code 0, asked to end by this daemon (shutdown)"},
+		{"termdied", TempRootAsk{}, "ready-linger", sj, false, true, "exited with code -1, terminated by SIGTERM, asked to end by this daemon (shutdown)"},
+		{"stayed", TempRootAsk{}, "ignore-term", sj, false, false, ""},
+		{"killstay", TempRootAsk{}, "ignore-term", sj, true, false, ""},
 	} {
 		t.Run(c.id, func(t *testing.T) {
 			logs := captureLogBuf(t)
 			m := newTestProcManager(t)
 			t.Cleanup(m.KillAll)
 			conn, lines := rawLineConn(t)
-			spawnHelperTempRootID(t, m, conn, c.id, c.ask, c.mode, c.args...)
+			p, _ := spawnHelperTempRootID(t, m, conn, c.id, c.ask, c.mode, c.args...)
 			nextLine(t, lines, `"stream":"stdout"`, 20*time.Second)
+			if c.kill {
+				_ = m.Kill(c.id, "TERM")
+				if got := killedByOf(p); got != "client" {
+					t.Fatalf("killedBy after the plain kill = %q, want %q", got, "client")
+				}
+			}
 			if n := m.KillAllCount(); n != 1 {
 				t.Fatalf("the sweep ended %d children, want 1", n)
 			}
 			nextLine(t, lines, `"stream":"exit"`, 15*time.Second)
 			line := "[process.Manager] Process " + c.id + " exited with code -1, terminated by SIGKILL, asked to end by this daemon (shutdown)\n"
-			if c.asked {
-				line = "[process.Manager] Process " + c.id + " exited with code 0, asked to end by this daemon (shutdown)\n"
+			if c.logged {
+				line = "[process.Manager] Process " + c.id + " " + c.line + "\n"
 			}
-			checkShutdownExitLine(t, logs.String(), line, c.asked)
+			checkShutdownExitLine(t, logs.String(), line, c.logged)
 		})
 	}
 }
