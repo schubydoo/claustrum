@@ -465,8 +465,8 @@ the linked pages.
 Unless an item names another build, the daemon items below are measured against
 `89cb6289`.
 
-- On Linux the host cleaner ends a stranded daemon that holds no `daemon.lock` and its group
-  members, as on `87375cc7` and `13047a51`. On macOS it sends none. See
+- On Linux the host cleaner ends a stranded daemon whose socket folder is gone and that holds no `daemon.lock`,
+  and its group members, as on `87375cc7` and `13047a51`. On macOS it sends none. See
   [Signals of the cleaner](DAEMON.md#signals-of-the-cleaner).
 - On Linux an accepted `CLAUDE_SSH_RUN_FROM` place adds a root of the host cleaner, as on `13047a51`.
   `87375cc7` turns the cleaner off there. See [When the cleaner runs](DAEMON.md#when-the-cleaner-runs).

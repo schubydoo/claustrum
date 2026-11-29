@@ -90,8 +90,8 @@ const (
 // false). A macOS test measured nine gate shapes against 89cb6289.
 //
 // place is the CLAUDE_SSH_RUN_FROM path that the place check accepted, or "". Its root is
-// the folder above srv in <root>/srv/<rev>/server. That root and its resolved form are the
-// extra roots. 13047a51 then runs the cleaner from that place, and ends an orphan group of
+// the folder above srv in <root>/srv/<rev>/server. That root and its resolved form
+// (claustrum's own, not measured) are the extra roots. 13047a51 then runs the cleaner from that place, and ends an orphan group of
 // a CLI binary in its ccd-cli (measured on Linux). The own executable may sit under the
 // extra roots. Each other test of the pass reads the socket roots only (claustrum's own,
 // not measured). Only Linux takes the place (hcPlaceRoots). macOS is not measured.
@@ -898,7 +898,7 @@ func (c *hostCleaner) decideReap(t hcTracked) (reap bool, reason string) {
 }
 
 // hcPassStartLine is the pass line. 87375cc7 and 13047a51 print this text (measured
-// on Linux). It is 99 bytes. 5fd08069 and 89cb6289 printed "(the next connection logged is this pass
+// on Linux and macOS). It is 99 bytes. 5fd08069 and 89cb6289 printed "(the next connection logged is this pass
 // probing its own socket)" there.
 const hcPassStartLine = "[hostclean] pass starting (it probes its own socket first: a connection that never shows the token)"
 
