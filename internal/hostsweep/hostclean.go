@@ -898,7 +898,7 @@ func (c *hostCleaner) decideReap(t hcTracked) (reap bool, reason string) {
 }
 
 // hcPassStartLine is the pass line. 87375cc7 and 13047a51 print this text (measured
-// on Linux). It is 99 bytes. 5fd08069 and 89cb6289 printed "(the next connection logged is this pass
+// on Linux and macOS). It is 99 bytes. 5fd08069 and 89cb6289 printed "(the next connection logged is this pass
 // probing its own socket)" there.
 const hcPassStartLine = "[hostclean] pass starting (it probes its own socket first: a connection that never shows the token)"
 
