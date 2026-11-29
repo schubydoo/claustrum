@@ -270,7 +270,7 @@ The repository calls are the configuration listings, the hardened calls,
   `--absolute-git-dir` pair, the `--show-toplevel` pair and the four heavy
   [settle](git-worktree-create.md#the-settle-step) calls of such a create get
   `false` with any daemon value (`c9125eb8` and `b3081b51`, measured on Linux).
-  On macOS it is claustrum's own, not measured. `87375cc7` sets `GIT_SSH_COMMAND=false` on the two pairs on Windows, measured with no daemon value. There the four settle calls and a daemon value are claustrum's own, not measured. The state
+  On macOS it is claustrum's own, not measured. `87375cc7` sets `GIT_SSH_COMMAND=false` on the two pairs and the four settle calls on Windows, measured with no daemon value. There a daemon value is claustrum's own, not measured. The state
   `fallback-git` is from the code. A create with no member of its own that starts
   under the hold of another request gets the same `false` (claustrum's own, not
   measured). With the member, the `--show-toplevel` pair after a record mismatch
