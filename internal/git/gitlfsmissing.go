@@ -58,7 +58,8 @@ func lfsNotFoundForShellPathGit(stderr string) bool {
 // shadow 87375cc7 runs the git-lfs beside that git, also with another git-lfs
 // first on the login-shell PATH, and the folder comes last on the PATH of the
 // filter (measured on Linux). Claustrum's own, not measured: macOS, the other
-// states of a create, and the PATH of the other git calls.
+// states of a create, a login git that is a link, and the PATH of the other git
+// calls. For a link it adds the folder of the link, not of the link target.
 // gitChildEnv drops an empty PATH, so each PATH entry here holds a folder.
 func withShellPathGitFolder(env []string, git string) []string {
 	if git == "" || git != ShellPathGit() {
