@@ -1757,11 +1757,13 @@ func (p *Proc) waitReapAndDrain(wg *sync.WaitGroup, stdoutR, stderrR *os.File, g
 	p.group.Close()
 	sigName := sysproc.ExitSignalName(err)
 	// On Linux only a child that the shutdown sweep sent SIGTERM first logs its exited
-	// line, with "(shutdown)". A child that got only the group SIGKILL logs none
-	// (87375cc7 and 13047a51, measured on Linux). On macOS it logs almost none
-	// (4c111e86, measured on macOS). On Linux one whose temp-root end still ran logs
-	// none (4c111e86, measured on Linux). On macOS that case is claustrum's own, and
-	// quiet anyway. Windows keeps the line (claustrum's own, not measured).
+	// line, with "(shutdown)". A child that got only the group SIGKILL logs none, also
+	// with a lost temp folder (87375cc7 and 13047a51, measured on Linux). On macOS it
+	// logs almost none (4c111e86, measured on macOS). On Linux a stream-json child
+	// whose temp-root end ran logs none, and one that a plain process.kill reached
+	// before the shutdown logs "(client)" (claustrum's own, not measured: 4c111e86
+	// measured the temp-root rule with a plain child). Windows keeps the line
+	// (claustrum's own, not measured).
 	if !quiet {
 		logging.Infof(FmtProcExited, LogID(p.id), code, exitLogSuffix(sigName, killedBy))
 	}
