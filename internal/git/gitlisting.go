@@ -238,7 +238,9 @@ var createDotGitIsNone = runtime.GOOS == "windows"
 // createGitLookupError is gitLookupError for git.worktree_create. Where
 // createDotGitIsNone holds, a lookup that finds git only relative to the working
 // folder (exec.ErrDot) while no absolute PATH folder holds a git counts as no git.
-// With a git in a PATH folder too, the create goes on (claustrum's own, not measured).
+// With a git in a PATH folder too, the create goes on and fails at its first git call
+// with Go's refusal text. Only the create uses this test: the other git methods keep
+// gitLookupError (both claustrum's own, not measured).
 func createGitLookupError() error {
 	if err := gitLookupError(); err != nil {
 		return err
