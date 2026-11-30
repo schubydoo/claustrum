@@ -1,8 +1,8 @@
 # git.worktree_remove
 
-`git.worktree_remove` deletes a linked git worktree that a session made. It deletes the worktree directory and then the registration of the worktree. If the request names a branch, it runs [the branch step](git-rules-calls.md#the-branch-step) last. The daemon deletes the files itself. It runs no `git worktree remove` and no `git worktree prune`.
+`git.worktree_remove` deletes a linked git worktree that a session made: its directory, then its registration. If the request names a branch, [the branch step](git-rules-calls.md#the-branch-step) runs last. The daemon runs no `git worktree remove` and no `git worktree prune`.
 
-Treat `worktreePath` as a path that you ask the daemon to delete, not as a filter. Without `worktreeRoot`, a plain directory inside the repository is deleted too, and the reply is success.
+Treat `worktreePath` as a path to delete, not as a filter. Without `worktreeRoot`, a plain directory inside the repository is deleted too, and the reply is success.
 
 An untagged rule on this page matches the reference as measured on `5fd08069` or on an earlier build.
 
@@ -36,13 +36,13 @@ Failure:
 {"success": false, "error": "<text>"}
 ```
 
-A failure has no `errorCode`. Unless a section below says otherwise, a failure deletes nothing: the worktree directory, its registration and its branch stay. The exact texts are in [Error texts](#error-texts). Most of them start with one of these phrases:
+A failure has no `errorCode`. Unless a section below says otherwise, a failure deletes nothing. Most [texts](#error-texts) start with one of these phrases:
 
 | Start of the text | Meaning |
 |---|---|
-| `refusing to remove worktree:` | The daemon refuses this path or this worktree. The text says what to change, for example a lock to remove or a path to fix. |
+| `refusing to remove worktree:` | The daemon refuses this path or this worktree. |
 | `failed to remove worktree: could not check whether <p> is locked` | The daemon could not read the repository safely. A text in brackets ends with `; retry`. Only a passing cause, such as a file that changed during the request, gives a second try a chance. A repository that git cannot use fails again in the same way. A text after a colon has no `; retry`. |
-| `failed to remove worktree:` with another text | A check or a delete step failed. The sections below say what stays. |
+| `failed to remove worktree:` with another text | A check or a delete step failed. |
 
 In the texts, `<p>` is `worktreePath` as sent, except one Windows home refusal (Platform notes). Three texts start in another way: the home refusal `worktreePath must not be or contain the home directory: "<p>"`, the managed-worktrees refusal `baseRepo is inside a managed worktrees directory …`, and the registration text of step 3 below.
 
@@ -58,7 +58,7 @@ The shared texts are in the [error-string catalogue](errors.md#error-string-cata
 | `failed to remove worktree: "" does not name a directory` | (empty `worktreePath`, without `worktreeRoot`) |
 | `refusing to remove worktree: <root> is a filesystem root; choose the worktree location by its absolute path, without "..", beneath the filesystem root` | Linux and macOS, with `worktreeRoot`. The rules of the [create row](git-worktree-create.md#error-texts) hold. claustrum tests a relative `worktreePath` first, as on create (not measured on remove). No git call runs |
 | `` refusing to remove worktree: `<root>` is the repository <repo> or inside it; a worktree location must be outside the repository `` | With `worktreeRoot`, Linux and macOS. It cleans both paths and compares whole components. A root that is `baseRepo` or lies beneath it is refused, and `<B>/Tx` beside `<B>/T` passes. `<root>` is `worktreeRoot` as sent, in backticks (`b3081b51`, measured on Linux and macOS). `<repo>` keeps `<T>/` and `<T>/.`. No git call runs |
-| `refusing to remove worktree: <root> leads into the repository <repo> (at <at>); a worktree location must be outside the repository` | With `worktreeRoot`, Linux and macOS. The daemon resolves the symlinks of the longest existing part of the root and appends the missing rest. `<at>` is the outermost path from there up to `/` that is the same file as one of three folders. These are the git top level of `baseRepo`, the main checkout and the git directory, also a separate one. The main checkout is the first entry of `worktree list`. So `<at>` is a prefix of the resolved root, for example `/private/tmp/…` for a root sent as `/tmp/…` on macOS. A bind mount (Linux), a firmlink spelling and a case variant (macOS) match too, and `<at>` keeps their spelling. That holds for the main checkout of a linked `baseRepo` too. If both checkouts hold the root, the main checkout is named. A folder nearer to `/` that the row below matches gives that text (from the code) |
+| `refusing to remove worktree: <root> leads into the repository <repo> (at <at>); a worktree location must be outside the repository` | With `worktreeRoot`, Linux and macOS. The daemon resolves the symlinks of the longest existing part of the root and appends the missing rest. `<at>` is the outermost path from there up to `/` that is the same file as the git top level of `baseRepo`, the main checkout or the git directory, also a separate one. The main checkout is the first entry of `worktree list`. For a linked `baseRepo` that is the checkout, also with `core.bare=true`, the `<P>` of a bare `<P>/.git`, or a bare `R.git` (create and remove, `87375cc7` and `edb2ad3a`, measured on Linux and macOS). In `shadow` git lists the settings copy there, and the daemon takes the path and the real path of the git directory with no final `/.git` (from the code). A root in that copy gets this text too (claustrum's own, not measured). A separate git directory is its own entry. A remove then deletes a worktree in the main checkout (same builds and systems, measured). So `<at>` is a prefix of the resolved root, as `/private/tmp/…` for `/tmp/…` on macOS. A bind mount (Linux), a firmlink spelling and a case variant (macOS) match too, and `<at>` keeps their spelling. That holds for the main checkout of a linked `baseRepo` too. If both checkouts hold the root, the main checkout is named. A folder nearer to `/` that the row below matches gives that text (from the code) |
 | `refusing to remove worktree: <root> leads into <wt>, a worktree of the repository <repo> (at <wt>); a worktree location must be outside the repository's checkouts` | With `worktreeRoot`, Linux and macOS. `<wt>` is a linked worktree in `worktree list` that is the resolved root or a parent of it by whole components. The test compares `<wt>` as listed, as a string: no symlink resolve, no case fold, no file identity. It skips a listed worktree whose path does not exist, also a locked one. Another lstat error keeps the entry (not measured). Of two nested worktrees, the outer one is named. A root that holds a linked worktree passes |
 | `failed to remove worktree: the worktree location <root> is not reachable (<reason>); nothing was removed — retry once it is available, or remove the worktree by hand` | With `worktreeRoot`, Linux and macOS. The root passes the three tests above but does not exist or does not resolve. `<root>` is `worktreeRoot` as sent. For a root that does not exist, `<reason>` is `<path> does not exist`, with the links of its existing part followed and a final slash dropped. A root below a regular file gets `<file>: not a directory`. For a symlink that does not resolve, `<reason>` is the error of the resolve, for example `lstat <target>: no such file or directory`. For `permission denied` the text is `failed to remove worktree: lstat <root>: permission denied` (Linux) |
 | `refusing to remove worktree: <c> is a symbolic link; a symlinked .claude or .claude/worktrees …` | It keeps the delete off a planted link (not measured on `be1c1ca5`) |
@@ -66,7 +66,7 @@ The shared texts are in the [error-string catalogue](errors.md#error-string-cata
 | `refusing to remove worktree: <t> changed while the removal was checking it` | claustrum's own text for a leaf that another directory replaced between the open of the leaf and its identity check, before the git calls. On Linux and macOS, with `worktreeRoot`, a `<directory>` that turns into a symlink out of the root between two looks answers `failed to remove worktree: openat <directory>: path escapes from parent` (claustrum's own) |
 | ``failed to remove worktree: `<leaf name>` was replaced while the daemon was using it`` | A leaf that another folder or a link replaced between the open of the leaf in the delete step and its identity check. Nothing is deleted (`4c111e86`, measured on Linux). macOS and Windows are claustrum's own, not measured |
 | `failed to remove worktree: openat <path from baseRepo>: path escapes from parent` | Windows, when a folder between `baseRepo` and the leaf is a reparse point that `os.Root` refuses and no junction. `<path from baseRepo>` is the folder that holds the leaf, relative to `baseRepo`. claustrum's own text, not measured |
-| `worktreePath must not be or contain the home directory: …` | [D2](../DIVERGENCES.md#d2). Without `worktreeRoot` the containment answers first. Then it fires for a repo that is an ancestor of home, or on Windows behind a junction (Platform notes). A leaf folder that is home or holds it by identity gets it too. With `worktreeRoot` it is the active home guard |
+| `worktreePath must not be or contain the home directory: …` | [D2](../DIVERGENCES.md#d2). Without `worktreeRoot` the containment answers first. Then it fires for a repo that is an ancestor of home, or on Windows behind a junction (Platform notes). A leaf folder that is home or holds it by identity gets it too |
 
 ### Locks and the repository
 
@@ -99,15 +99,15 @@ These rules are of build `be1c1ca5`. In the four lock texts that start with `ref
 
 Without `worktreeRoot`:
 
-- `worktreePath` must be absolute, carry no `..` component, and sit strictly under `baseRepo`. Otherwise the text is `refusing to remove worktree: <p> …`, with the same reasons as on `git.worktree_create`. A relative path and the home directory are refused this way. If the repository holds the home directory, the home refusal answers instead ([D2](../DIVERGENCES.md#d2)).
+- `worktreePath` must be absolute, carry no `..` component, and sit strictly under `baseRepo`. Otherwise the text is `refusing to remove worktree: <p> …`, with the same reasons as on `git.worktree_create`.
 - A symbolic link at any directory between `baseRepo` and the worktree, such as `.claude`, is refused.
 
 With `worktreeRoot`:
 
-- `worktreePath` must be `<worktreeRoot>/<directory>/<name>`, as on `git.worktree_create`. An empty `worktreePath` gets the text for a relative path.
-- `baseRepo` must be absolute and carry no `..` component.
-- A symbolic link at the `<directory>` level gives `refusing to remove worktree: <dir> is a symbolic link; the directory under the worktree location must be a real directory`.
-- A root that is `/`, that is or leads into the repository or one of its worktrees, or that cannot be reached, is refused. The location refusals also include [reserved names](errors.md#error-string-catalogue) (`.git` and `.claude-managed-worktrees`, in any letter case) and [link loops](errors.md#error-string-catalogue). The remove runs no ancestor test, so some roots that the create refuses pass here.
+- `worktreePath` must be `<worktreeRoot>/<directory>/<name>`.
+- A symbolic link at the `<directory>` level gives `refusing to remove worktree: <dir> is a symbolic link; the directory under the worktree location must be a real directory`. For a root in the main checkout of a linked `baseRepo`, `87375cc7` and `edb2ad3a` send the `leads into` text (remove, measured on Linux and macOS).
+- A `<directory>` level that is or holds the main checkout or a bare repository, by file identity, gets the [`would place worktrees in <dir>`](errors.md#error-string-catalogue) text, also below a linked root. `<dir>` then has its links resolved (create and remove, `87375cc7` and `edb2ad3a`, measured on Linux and macOS). Claustrum's own, not measured: the create with `core.bare=true`, or with the main checkout itself below an unlinked root, a level that holds it below a linked root, a separate git directory as the level, a bind mount, a case variant, `shadowDirOff`, and the `<dir>` of a linked root with the main checkout as `baseRepo`.
+- The location refusals include [reserved names](errors.md#error-string-catalogue) (`.git` and `.claude-managed-worktrees`, in any letter case) and [link loops](errors.md#error-string-catalogue). The remove runs no ancestor test.
 - The containment in the repository does not apply here. So the home guard refuses a `worktreePath` that is the home directory or holds it, with the home refusal above ([D2](../DIVERGENCES.md#d2)).
 
 On both:
@@ -153,9 +153,9 @@ On Windows without `worktreeRoot`, a gone worktree gets that reply where git fin
 
 The registration is the folder `<git dir>/worktrees/<name>` that git keeps for each linked worktree. `<git dir>` is the git directory of the main repository, also for a linked worktree as `baseRepo`. A daemon that sets `GIT_DIR` and `GIT_COMMON_DIR` that the request keeps ([the Windows rule](git-rules-trust.md#the-daemon-variables-on-windows)) uses the repository that `GIT_DIR` names.
 
-The daemon finds the registration from the `.git` file of the worktree. The registration must name the worktree back. Without such a registration, it deletes the one registration whose record names `worktreePath`. If two match, it deletes none. If a registration that matches is locked, the request is refused first, as above. Without `worktreeRoot`, if the path compare misses the registration (another letter case on macOS, an 8.3 short name on Windows), the worktree directory still goes and its registration stays.
+The daemon finds the registration from the `.git` file of the worktree. The registration must name the worktree back. Without such a registration, it deletes the one registration whose record names `worktreePath`. If two match, it deletes none. If a registration that matches is locked, the request is refused first. Without `worktreeRoot`, if the path compare misses the registration (another letter case on macOS, an 8.3 short name on Windows), the worktree directory still goes and its registration stays.
 
-The steps, in order:
+The steps:
 
 | Step | Deletes | If it fails |
 |---|---|---|
@@ -166,18 +166,17 @@ The steps, in order:
 
 No delete follows a symbolic link out of the worktree directory or out of its parent.
 
-On Linux and macOS without `worktreeRoot`, a `baseRepo` that does not exist, such as `<T>/missing/..`, still lets the worktree directory go. Its registration stays. With no `git` on `PATH`, a worktree directory that exists gets the lock-check refusal, and nothing is deleted. A gone one gets success, with `branchKept` when the request names a branch, and its registration stays.
+On Linux and macOS without `worktreeRoot`, a `baseRepo` that does not exist, such as `<T>/missing/..`, still lets the worktree directory go. Its registration stays. With no `git` on `PATH`, a worktree directory that exists gets the lock-check refusal. A gone one gets success, with `branchKept` when the request names a branch, and its registration stays.
 
 With `worktreeRoot`, a directory without a verified registration goes in two cases only: it is empty, or it is a stale worktree of `baseRepo` whose registration is gone. Any other directory is refused and stays: `refusing to remove worktree: <p> is not a worktree of <repo> (<reason>), so it is left in place; remove it by hand if it is a leftover`. For a missing `baseRepo`, the reason `` `<p>` has no .git file `` puts the path in backticks (`b3081b51`, measured on Linux and macOS). Windows is claustrum's own, not measured. For a `baseRepo` that exists the path stays plain (claustrum's own, not measured). A read error there gives `failed to remove worktree: could not verify that <p> is a worktree of <repo> (<detail>); retry`, with the cleaned path as `<p>`. A `baseRepo` that does not exist with no `git` on `PATH` gives the `the repository at <repo> could not be read` text.
 
-A gone worktree directory is no error by itself. After the repository checks, the daemon looks up the registration by path. A locked registration gives one of the two `is gone but` lock texts. Otherwise the one registration that names the worktree goes, the branch step runs, and the reply is success. The [trust check](git-rules-trust.md#git-directory-trust-check) rules read a `.git` file of `baseRepo`. A NUL after the path, or a second blank after `gitdir:`, names the repository whose registration and branch go. Without `worktreeRoot`, a blank after the path: only the branch goes (build `c8e2f083`, measured on Linux).
+For a gone worktree directory, the daemon looks up the registration by path after the repository checks. The one registration that names the worktree goes if it is not locked, the branch step runs, and the reply is success. The [trust check](git-rules-trust.md#git-directory-trust-check) rules read a `.git` file of `baseRepo`. A NUL after the path, or a second blank after `gitdir:`, names the repository whose registration and branch go. Without `worktreeRoot`, a blank after the path: only the branch goes (build `c8e2f083`, measured on Linux).
 
 ## Platform notes
 
 === "Linux and macOS"
 
     - `worktreeRoot` is allowed.
-    - A junction rule does not apply.
     - The path compare of a registration is exact. On macOS a path in another letter case does not match.
     - If `<git dir>/worktrees` is a symbolic link, a worktree that exists gets the lock-check refusal, and nothing is deleted. A gone worktree gets success, and the branch step runs. Its registration stays.
     - A folder that the daemon cannot read or search is refused. Without `worktreeRoot` that holds for the folders between `baseRepo` and the worktree. With it, it holds from the root down. Each text follows `failed to remove worktree: `:
@@ -216,13 +215,13 @@ A gone worktree directory is no error by itself. After the repository checks, th
 ## Rare states
 
 ??? note "No git directory is held"
-    On Linux and macOS the remove holds no git directory (from the code). There a swap of `.git` during a remove leads the delete of the registration into the folder at the path. For the hold on Windows, see [Platform notes](#platform-notes).
+    On Linux and macOS the remove holds no git directory (from the code). There a swap of `.git` during a remove leads the delete of the registration into the folder at the path.
 
 ## Differences from the reference
 
-These entries of the divergence catalog apply to this method:
+These catalog entries apply:
 
-- [D2](../DIVERGENCES.md#d2): the home guard refuses a `worktreePath` that is the home directory or holds it.
-- [D22](../DIVERGENCES.md#d22) (Linux and macOS): a worktree that is locked in the `.git` folder of `baseRepo` is refused.
+- [D2](../DIVERGENCES.md#d2): the home guard.
+- [D22](../DIVERGENCES.md#d22) (Linux and macOS): a lock in the `.git` folder of `baseRepo`.
 
-The config refusals, the settings copy and the second listing are measured on `5fd08069`, the branch step and the refusal of a root that leads into a checkout on `89cb6289`, and most other rules on `f6010b97`. The cells are in the tests and the [reference build history](../REFERENCE-BUILDS.md).
+The config refusals, the settings copy and the second listing are measured on `5fd08069`, the branch step and the refusal of a root that leads into a checkout on `89cb6289`, and most other rules on `f6010b97`.

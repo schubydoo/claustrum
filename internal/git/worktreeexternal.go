@@ -128,7 +128,8 @@ func worktreeExternalShapeRefusal(worktreeRoot, worktreePath, verb string) strin
 // cleaned paths. With resolve it compares them with their links followed. 5fd08069
 // refuses so with no git call in the remove (measured on Linux). With a baseRepo
 // through a link the create refuses after `worktree list` (measured). The remove
-// refuses there too, after `worktree list` (measured).
+// refuses there too, after `worktree list` (measured). The folder in the text for a
+// linked worktreeRoot is not measured.
 func repoFolderHoldsRepoRefusal(worktreeRoot, worktreePath, baseRepo, repo, verb string, resolve bool) string {
 	folder := filepath.Dir(filepath.Clean(worktreePath))
 	f, r := folder, filepath.Clean(repo)
@@ -138,6 +139,11 @@ func repoFolderHoldsRepoRefusal(worktreeRoot, worktreePath, baseRepo, repo, verb
 	if !samePath(r, f) && !pathStrictlyUnder(r, f) {
 		return ""
 	}
+	return folderHoldsRepoText(worktreeRoot, folder, baseRepo, verb)
+}
+
+// folderHoldsRepoText is the text of repoFolderHoldsRepoRefusal.
+func folderHoldsRepoText(worktreeRoot, folder, baseRepo, verb string) string {
 	return fmt.Sprintf("refusing to %s worktree: %s would place worktrees in %s, which contains the "+
 		"repository %s; choose a location the repository is not inside", verb, worktreeRoot, folder, baseRepo)
 }
@@ -146,10 +152,25 @@ func repoFolderHoldsRepoRefusal(worktreeRoot, worktreePath, baseRepo, repo, verb
 // of the repository or lies inside one, or answers "". The test compares the cleaned
 // path with each listed path as git lists it. 5fd08069 refuses so (measured on
 // Linux). A bare entry is skipped, and so is a listed folder that is gone. A remove
-// then answers that the root is not reachable, as on 89cb6289 (measured). The main
-// checkout counts (not measured).
-func repoFolderInWorktreeRefusal(worktreeRoot, worktreePath, baseRepo string, listed []listedWorktree, verb string) string {
+// then answers that the root is not reachable, as on 89cb6289 (measured).
+//
+// Before that, a <directory> level that is or holds the main checkout (mainCheckouts)
+// gets the text of repoFolderHoldsRepoRefusal, with the links of the level
+// followed. 87375cc7 and edb2ad3a refuse so in a create and a remove, through a linked
+// root too, and in a remove also with core.bare=true. They refuse so for a level that is
+// or holds a bare R.git, that holds a bare <P>/.bare with a `.git` file in <P>, or that
+// is the <P> of a bare <P>/.git (measured on Linux and macOS). A
+// create with core.bare=true, a level that holds the main checkout below a linked root,
+// a separate git directory, a bind mount and a case variant of the level,
+// and "shadowDirOff":true are claustrum's own, not measured. So is the create of a level
+// that is the main checkout below a root through no link.
+func repoFolderInWorktreeRefusal(u gitUse, worktreeRoot, worktreePath, baseRepo string, listed []listedWorktree, verb string) string {
 	folder := filepath.Dir(filepath.Clean(worktreePath))
+	for _, main := range u.mainCheckouts(listed) {
+		if folderHoldsMain(folder, main) {
+			return folderHoldsRepoText(worktreeRoot, pathcanon.OfGone(folder), baseRepo, verb)
+		}
+	}
 	for _, w := range listed {
 		if w.bare || !samePath(folder, w.path) && !pathStrictlyUnder(folder, w.path) {
 			continue
@@ -185,6 +206,23 @@ func worktreeRootInRepoRefusal(worktreeRoot, baseRepo, verb string) string {
 		"a worktree location must be outside the repository", verb, tickPath(worktreeRoot), baseRepo)
 }
 
+// folderHoldsMain reports whether folder is the main checkout main or holds it. It
+// compares main and each folder above it with folder by file identity.
+func folderHoldsMain(folder, main string) bool {
+	fi, err := os.Stat(folder)
+	if err != nil {
+		return false
+	}
+	for at := main; ; at = filepath.Dir(at) {
+		if mi, err := os.Stat(at); err == nil && os.SameFile(fi, mi) {
+			return true
+		}
+		if filepath.Dir(at) == at {
+			return false
+		}
+	}
+}
+
 // listedWorktree is one entry of `git worktree list --porcelain`, with or without -z.
 // It holds the
 // path as git lists it, and whether the entry has a "bare" line.
@@ -195,7 +233,7 @@ type listedWorktree struct {
 
 // worktreeListTwice runs worktreeListCall with -z. After a failure it runs the call
 // once more without -z. It answers the entries in list order and the error of the
-// last call. git lists the main checkout first. 5fd08069 makes the second call in a
+// last call. 5fd08069 makes the second call in a
 // create (measured on Linux) and 89cb6289 in a remove (measured on Linux). After a
 // call that its time limit stopped the second call does not start, and its error is
 // the stop (gitRun).
@@ -231,6 +269,42 @@ func worktreeListCall(u gitUse, repo string, nul bool) (list []listedWorktree, e
 		}
 	}
 	return list, nil
+}
+
+// copyForms are the forms of u that name a copy of the repository: u itself and the
+// form of a later gate of the request (liveSwitch).
+func (u gitUse) copyForms() (forms []gitUse) {
+	if u.shadow() {
+		forms = append(forms, u)
+	}
+	if u.live != nil && u.live.regated != nil && u.live.regated.shadow() {
+		forms = append(forms, *u.live.regated)
+	}
+	return forms
+}
+
+// mainCheckouts are the paths that the location tests take as the main checkout: the
+// first entry of listed. In the state shadow git lists the folder of the copy first,
+// because the call names the copy in GIT_COMMON_DIR. The paths then come from the git
+// directory of each copy (copyForms), with no second trust check: its path with no final
+// "/.git", and its real path in that form, which git lists for that directory. So a
+// `.git` that is gone or a link by now still gives the checkout of the gate, and so does
+// a listing that names no copy, as under a daemon GIT_COMMON_DIR (claustrum's own, not
+// measured).
+func (u gitUse) mainCheckouts(listed []listedWorktree) (paths []string) {
+	for _, f := range u.copyForms() {
+		dirs := []string{f.gitDir}
+		if real, err := filepath.EvalSymlinks(f.gitDir); err == nil && real != f.gitDir {
+			dirs = append(dirs, real)
+		}
+		for _, dir := range dirs {
+			paths = append(paths, strings.TrimSuffix(dir, string(filepath.Separator)+".git"))
+		}
+	}
+	if len(paths) == 0 && len(listed) > 0 {
+		paths = append(paths, listed[0].path)
+	}
+	return paths
 }
 
 // parentStepPrefix starts every failure of the parent step of git.worktree_create.
@@ -278,17 +352,26 @@ type repoCheckouts struct {
 }
 
 // newRepoCheckouts reads the folders of the repository at repo. They are topLevel,
-// the answer of `rev-parse --show-toplevel`, the main checkout that git lists first,
-// and the git directory that the trust check pinned (pruneGitDir). A folder that
-// cannot be read is left out. A bare first entry has no main checkout, so it is not
-// compared. That is claustrum's choice (not measured).
-func newRepoCheckouts(repo, baseRepo, topLevel string, listed []listedWorktree) repoCheckouts {
+// the answer of `rev-parse --show-toplevel`, the git directory that the trust check
+// pinned (pruneGitDir), the main checkout (mainCheckouts) and the first entry of the
+// listing. A folder that cannot be read is left out. A bare main entry counts too. With
+// core.bare=true on a main checkout it names that checkout, and for a bare <P>/.git it
+// names <P>.
+// 87375cc7 and edb2ad3a refuse a root in such a folder, for a create and a remove
+// (measured on Linux and macOS). For a bare repository R.git it names R.git, the git
+// directory itself, and for a separate git directory that directory. A remove of a
+// worktree in the main checkout then passes, as on 87375cc7 and edb2ad3a (measured).
+// The folder of the settings copy counts too, also where the listing names no copy
+// (claustrum's own, not measured).
+func newRepoCheckouts(u gitUse, repo, baseRepo, topLevel string, listed []listedWorktree) repoCheckouts {
 	c := repoCheckouts{baseRepo: baseRepo, listed: listed}
-	paths := []string{topLevel}
-	if len(listed) > 0 && !listed[0].bare {
+	paths := append([]string{topLevel, pruneGitDir(repo)}, u.mainCheckouts(listed)...)
+	if len(listed) > 0 {
 		paths = append(paths, listed[0].path)
 	}
-	paths = append(paths, pruneGitDir(repo))
+	for _, f := range u.copyForms() {
+		paths = append(paths, f.repoDir)
+	}
 	for _, p := range paths {
 		if p == "" {
 			continue
