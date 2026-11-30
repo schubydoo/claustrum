@@ -60,7 +60,11 @@ func RunsServeFor(pid int, socket string) bool {
 	if err != nil {
 		return false
 	}
-	argv := strings.Split(strings.TrimRight(string(b), "\x00"), "\x00")
+	return argvServesFor(pid, strings.Split(strings.TrimRight(string(b), "\x00"), "\x00"), socket)
+}
+
+// argvServesFor is the test of RunsServeFor on the argv of pid.
+func argvServesFor(pid int, argv []string, socket string) bool {
 	serve, named := serveSocketArgs(argv[1:])
 	if !serve {
 		return false
