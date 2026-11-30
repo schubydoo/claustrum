@@ -4,6 +4,14 @@ All notable changes to claustrum are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 1.23.1 (2026-11-30)
+
+[Compare with 1.23.0](https://github.com/schubydoo/claustrum/compare/v1.23.0...v1.23.1)
+
+### Fixes
+
+- On Linux and macOS git.worktree_remove now refuses a worktreeRoot that is or is in the main checkout of a linked baseRepo, when that checkout has a real `.git` folder, and a `<directory>` level that is or holds that checkout or a bare `R.git`, as 87375cc7 does. Before, it could delete a worktree there with its uncommitted files. ([#1422](https://github.com/schubydoo/claustrum/pull/1422))
+
 ## 1.23.0 (2026-11-30)
 
 [Compare with 1.22.0](https://github.com/schubydoo/claustrum/compare/v1.22.0...v1.23.0)
