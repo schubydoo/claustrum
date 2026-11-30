@@ -4,6 +4,46 @@ All notable changes to claustrum are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 1.23.0 (2026-11-30)
+
+[Compare with 1.22.0](https://github.com/schubydoo/claustrum/compare/v1.22.0...v1.23.0)
+
+### Features
+
+- The bridge now checks the listener when CLAUDE_SSH_LISTENER_CHECK is set to a value other than 0 or empty, and it exits 79 when it refuses the listener, as build 13047a51 does. ([#1380](https://github.com/schubydoo/claustrum/pull/1380))
+- On Linux and macOS server.capabilities now lists git.worktree_create.another_account_code after process.spawn.link_bound, as 13047a51 does. ([#1371](https://github.com/schubydoo/claustrum/pull/1371))
+- On Linux and macOS the daemon now ends what an exited Claude Code child leaves in its process group and lists `process.cli_exit_ends_group`, as 13047a51 does, unless CLAUDE_SSH_LEAVE_GROUPS is 1. ([#1375](https://github.com/schubydoo/claustrum/pull/1375))
+- On Windows, git.worktree_create now refuses a repository before git runs when the daemon token holds Administrators for deny only, as build 13047a51 does. ([#1386](https://github.com/schubydoo/claustrum/pull/1386))
+- On Linux server.capabilities now shows endedInstances, at most 8 good entries of an old retired.json in the socket folder, as build 13047a51 does. ([#1383](https://github.com/schubydoo/claustrum/pull/1383))
+- On Linux the host cleaner now runs from an accepted CLAUDE_SSH_RUN_FROM place and ends an orphaned Claude Code group of the CLI in that place, as build 13047a51 does. ([#1396](https://github.com/schubydoo/claustrum/pull/1396))
+- On Linux the host cleaner now ends with one SIGKILL a stranded daemon whose socket folder is gone and that holds no run-dir lock, and ends each process left in its group with SIGTERM, as build 13047a51 does. ([#1396](https://github.com/schubydoo/claustrum/pull/1396))
+- On Linux the daemon reads its unattended limit from `/etc/claude-desktop-ssh/settings.json` at the start, as 13047a51 does. A Claude Code spawn gets `-32010` while that file cannot be used. ([#1376](https://github.com/schubydoo/claustrum/pull/1376))
+- `launcher.resolve` takes the `orManagedFolder` member of `launcherCheck` as 13047a51 does. It refuses that member with a `sha256` digest. On Linux it lists `launcher.in_managed_folder`, and with `orManagedFolder` true, a `path` of `/etc/claude-desktop-ssh/launcher` and nothing there, it checks the launcher in `/etc/claude-code`. ([#1377](https://github.com/schubydoo/claustrum/pull/1377))
+- The new `-check-place` flag checks the place that `CLAUDE_SSH_RUN_FROM` names, as 13047a51 does. Every mode but `-version` and a lone `-stop` checks it first. A refused place exits 78 with one stderr line. `-probe-cli` answers `__CLI_BAD__` instead, and a refused `-serve` removes its `-token-file` unless it is a folder. ([#1373](https://github.com/schubydoo/claustrum/pull/1373))
+- process.spawn now takes a non-empty envOnlyIfSent list for a start of Claude Code alone, also without launcherSuppliesCli, as 13047a51 does. server.capabilities lists process.spawn.env_only_if_sent, and starts with a list are measured on Linux, and on macOS for a launcher. ([#1382](https://github.com/schubydoo/claustrum/pull/1382))
+- process.spawn now takes the hostCreds member as build 13047a51 does: a pipe at fd 99 on Linux, and a refusal on macOS and Windows. ([#1372](https://github.com/schubydoo/claustrum/pull/1372))
+- On Linux and macOS the unattended end sends no group SIGKILL after a child that left at its SIGTERM, as 13047a51 does. A Claude Code child still gets its own group end, and server.capabilities lists `process.spawn.unattended_leaves_group`. ([#1384](https://github.com/schubydoo/claustrum/pull/1384))
+- On Linux the daemon ends itself and its children at the unattended limit of the host settings file, as 13047a51 does. ([#1376](https://github.com/schubydoo/claustrum/pull/1376))
+- git.worktree_create now answers repository_of_another_account for a repository of another account on Linux and macOS, as 13047a51 does. On Windows, where the settings copy runs, a repository that git refuses for its owner gets the unusable-git text, as 87375cc7 and 13047a51 give with an elevated daemon. ([#1371](https://github.com/schubydoo/claustrum/pull/1371))
+
+### Fixes
+
+- On Linux the listener check of the bridge now refuses a listener of the own user that is no daemon for the socket. It exits 79 with the kind other_process, as build 13047a51 does. ([#1418](https://github.com/schubydoo/claustrum/pull/1418))
+- On Windows git.worktree_create now answers git_not_found for a git.exe or git.cmd file only in the daemon's working folder that no absolute PATH entry names, as 87375cc7 and 13047a51 do. ([#1390](https://github.com/schubydoo/claustrum/pull/1390))
+- On Windows the git methods now skip a git in the daemon's working folder that no absolute PATH entry names. They run the git of a PATH folder, or answer as with no git. ([#1391](https://github.com/schubydoo/claustrum/pull/1391))
+- The host cleaner now logs the Linux texts of build 13047a51 for a run dir whose socket cannot be probed and for a daemon that outlives its SIGTERM, on macOS too. ([#1396](https://github.com/schubydoo/claustrum/pull/1396))
+- On Linux and macOS the launcher now replaces a link, FIFO, socket, empty folder or second-name remote-server.log with a fresh file, as 13047a51 does. ([#1370](https://github.com/schubydoo/claustrum/pull/1370))
+- On Linux the place check now makes the stat, statfs, open and handle calls of build 13047a51 on each folder of the walk, so a slow FUSE mount reaches the 8 s limit as there, and a check past that limit exits without a wait for its walk. ([#1387](https://github.com/schubydoo/claustrum/pull/1387))
+- This is git.worktree_remove on Windows, for a gone worktree with no .claude folder. A plain folder above baseRepo can move to a second repository after the first rev-parse --show-toplevel call of the remove. The remove then mostly keeps the branch of the same name there and answers "branchKept":true, as 13047a51 does. In the other runs that branch goes. On 13047a51 a few runs answer an error instead. ([#1410](https://github.com/schubydoo/claustrum/pull/1410))
+- On Linux a child that a shutdown ends by the group SIGKILL alone now logs no exit line, as most runs of 87375cc7 and 13047a51 do. ([#1388](https://github.com/schubydoo/claustrum/pull/1388))
+- On Linux a stream-json child that ignores the shutdown SIGTERM and dies by the group SIGKILL now logs no exit line, as most runs of 87375cc7 and 13047a51 do. ([#1392](https://github.com/schubydoo/claustrum/pull/1392))
+- On Linux and macOS plain stream-json children ended by the shutdown SIGTERM now get a group SIGKILL after their exit, as 87375cc7 and 13047a51 do. ([#1375](https://github.com/schubydoo/claustrum/pull/1375))
+- On Linux and macOS a launcher that cannot create its socket folder now prints the mkdir error and exits 1, as 87375cc7 does on macOS. ([#1370](https://github.com/schubydoo/claustrum/pull/1370))
+- On Linux and Windows a failed `process.spawn` of a busy program file now gives the reason `busy`, and a file that is not a Windows program gives `not_executable`, as 87375cc7 does. ([#1369](https://github.com/schubydoo/claustrum/pull/1369))
+- After the unattended stay kill of a Claude Code child, Linux sends a second group SIGKILL and macOS a signal-0 probe, as 13047a51 does. ([#1385](https://github.com/schubydoo/claustrum/pull/1385))
+- On Windows the daemon and a plain `process.spawn` child no longer get `CLAUDE_SSH_CHILD` and `CLAUDE_SSH_RUN_DIR`, as 87375cc7 and 13047a51 do. ([#1378](https://github.com/schubydoo/claustrum/pull/1378))
+- On Windows a denied .claude folder of git.worktree_create now reads mkdirat with the folder name, as build 13047a51 gives it. ([#1419](https://github.com/schubydoo/claustrum/pull/1419))
+
 ## 1.22.0 (2026-11-27)
 
 [Compare with 1.21.0](https://github.com/schubydoo/claustrum/compare/v1.21.0...v1.22.0)
