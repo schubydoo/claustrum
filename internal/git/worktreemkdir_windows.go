@@ -25,12 +25,13 @@ func mkdirWorktreeLeaf(worktreePath string) error {
 }
 
 // mkdirRepoWorktreeParents makes the missing directories of dir with os.MkdirAll
-// and mode 0755. No probe measured a Windows parent step that fails on a file or on
-// a denied create, so it keeps the MkdirAll error text. The unix build walks each
-// component to match the texts of f6010b97.
+// and mode 0755. A failed create reads `mkdirat <name>: <OS error>`
+// (asParentMkdirat). No probe measured a parent step that fails on a file, so that
+// case keeps the MkdirAll text. The unix build walks each component to match the
+// texts of f6010b97.
 func mkdirRepoWorktreeParents(repo, dir string) error {
 	_ = repo
-	return os.MkdirAll(dir, 0o755)
+	return asParentMkdirat(os.MkdirAll(dir, 0o755))
 }
 
 // mkdirExternalWorktreeParents is never reached on Windows, because Windows

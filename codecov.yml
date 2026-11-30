@@ -246,6 +246,7 @@ component_management:
         - internal/git/worktreemkdir_linux.go
         - internal/git/worktreemkdir_unix.go
         - internal/git/worktreemkdir_windows.go
+        - internal/git/worktreemkdirat.go
         - internal/git/worktreeleafparent_darwin.go
         - internal/git/worktreeleafparent_linux.go
         - internal/git/worktreestale.go
