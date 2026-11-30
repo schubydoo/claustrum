@@ -48,7 +48,7 @@ func TestOwnerTestLevel(t *testing.T) {
 func stubListenerAnswer(t *testing.T, answer string) {
 	t.Helper()
 	old := listenerAnswerOf
-	listenerAnswerOf = func(net.Conn) (string, *ownerRejection) { return answer, nil }
+	listenerAnswerOf = func(net.Conn, string) (string, *ownerRejection) { return answer, nil }
 	t.Cleanup(func() { listenerAnswerOf = old })
 }
 
@@ -57,7 +57,7 @@ func stubListenerAnswer(t *testing.T, answer string) {
 func TestJudgeSocketOwnerTexts(t *testing.T) {
 	stubListenerAnswer(t, listenerAnswerUnavailable)
 	var stderr bytes.Buffer
-	if err := judgeSocketOwner(nil, "1", true, &stderr); err != nil {
+	if err := judgeSocketOwner(nil, "", "1", true, &stderr); err != nil {
 		t.Fatalf("value 1: %v, want a pass", err)
 	}
 	if got, want := stderr.String(), "claustrum: listener check (unavailable)\n"; got != want {
@@ -65,7 +65,7 @@ func TestJudgeSocketOwnerTexts(t *testing.T) {
 	}
 	for _, value := range []string{"2", "strict", "yes", "on"} {
 		stderr.Reset()
-		err := judgeSocketOwner(nil, value, true, &stderr)
+		err := judgeSocketOwner(nil, "", value, true, &stderr)
 		const want = `refusing the listener (too_weak): here the check can say no more than "unavailable"; nothing was sent to it`
 		if err == nil || err.Error() != want {
 			t.Errorf("value %q: %v, want %q", value, err, want)
@@ -76,13 +76,13 @@ func TestJudgeSocketOwnerTexts(t *testing.T) {
 	}
 	for _, value := range []string{"", "0"} {
 		stderr.Reset()
-		if err := judgeSocketOwner(nil, value, true, &stderr); err != nil || stderr.Len() != 0 {
+		if err := judgeSocketOwner(nil, "", value, true, &stderr); err != nil || stderr.Len() != 0 {
 			t.Errorf("value %q: %v and stderr %q, want no check", value, err, stderr.String())
 		}
 	}
 	stubListenerAnswer(t, listenerAnswerOn)
 	stderr.Reset()
-	if err := judgeSocketOwner(nil, "strict", true, &stderr); err != nil {
+	if err := judgeSocketOwner(nil, "", "strict", true, &stderr); err != nil {
 		t.Fatalf("strict with the answer on: %v, want a pass", err)
 	}
 	if got, want := stderr.String(), "claustrum: listener check (on)\n"; got != want {
@@ -153,7 +153,7 @@ func refusedRedialRun(t *testing.T, refuseAt int32) (code int, exited bool, stde
 	t.Helper()
 	var n atomic.Int32
 	old := listenerAnswerOf
-	listenerAnswerOf = func(net.Conn) (string, *ownerRejection) {
+	listenerAnswerOf = func(net.Conn, string) (string, *ownerRejection) {
 		if n.Add(1) < refuseAt {
 			return listenerAnswerOn, nil
 		}

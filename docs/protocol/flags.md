@@ -171,14 +171,17 @@ answers `on` for a daemon in the own user and net namespaces, and refuses one in
 claustrum: refusing the listener (other_namespace): process <pid> listens in user:[<n>] net:[<n>], not user:[<n>] net:[<n>]; nothing was sent to it
 claustrum: refusing the listener (other_user): user <uid> listens; nothing was sent to it
 claustrum: refusing the listener (unreadable): readlink /proc/<pid>/ns/user: permission denied; nothing was sent to it
+claustrum: refusing the listener (other_process): pid <pid>, the pid on record, is no daemon for this socket; nothing was sent to it
 claustrum: refusing the listener (too_weak): here the check can say no more than "unavailable"; nothing was sent to it
 ```
 
 The first is a daemon in another net namespace, and the second a daemon of another account. The third is a client in
 another user namespace, which cannot read the namespaces of the daemon. Each comes with `1`, `2` and
-`strict` (measured on Linux). The last is a strict value (measured on Linux, macOS and Windows). A client in another pid namespace
+`strict` (measured on Linux). The fourth is a listener of the own uid that is no daemon for this socket
+(13047a51, measured on Linux). Claustrum's own: only `-serve` and a `-socket` naming this file count. Any name passes,
+and a peer with no `-socket` or an unreadable command line is refused. The last is a strict value (measured on Linux, macOS and Windows). A client in another pid namespace
 gets `unavailable` on Linux (measured). 13047a51 prints `claude-ssh:` in front. Another mount, uts or ipc namespace
-passes (measured on Linux). A refused listener gets nothing (measured on macOS, claustrum's own on Linux and Windows).
+passes (measured on Linux). A refused listener gets nothing (measured on macOS, on Linux for `other_process`, claustrum's own for the rest).
 Claustrum's own: a failed read of the peer or of the own namespaces answers `unavailable`. The uid test takes the
 effective uid, before the pid test and the namespace reads. So a peer of another uid with pid 0 gets `other_user` and
 exit `79`, also with `1`. Each new connection after the first gets the check before the bridge writes on it, and a pass

@@ -45,13 +45,13 @@ func runBridge(socket string) error {
 	// Each redial of sendAdoptFrame gets the same check, and a pass there prints no
 	// line (claustrum's own, not measured).
 	check, set := os.LookupEnv(bridgeListenerEnv)
-	if err := judgeSocketOwner(nc, check, set, os.Stderr); err != nil {
+	if err := judgeSocketOwner(nc, socket, check, set, os.Stderr); err != nil {
 		_ = nc.Close()
 		return err
 	}
 	var from io.Reader = nc
 	if frame := bridgeAdoptFrame(socket, os.Environ()); frame != nil {
-		judgeRedial := func(c net.Conn) error { return judgeSocketOwner(c, check, set, io.Discard) }
+		judgeRedial := func(c net.Conn) error { return judgeSocketOwner(c, socket, check, set, io.Discard) }
 		if nc, from, err = sendAdoptFrame(socket, nc, frame, judgeRedial); err != nil {
 			var refused *ownerRejection
 			if errors.As(err, &refused) {

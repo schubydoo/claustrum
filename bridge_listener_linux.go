@@ -9,12 +9,15 @@ import (
 	"os"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/schubydoo/claustrum/internal/runlock"
 )
 
 // The reads of the listener check. A test replaces one.
 var (
 	listenerReadlink = os.Readlink
 	listenerPeerCred = connCredOf
+	listenerServes   = runlock.RunsServeFor
 )
 
 // connCredOf reads the pid and uid of the process at the other end of nc by
@@ -70,7 +73,14 @@ func namespacesOf(proc string) (string, error) {
 // Linux). A client in another pid namespace gets "unavailable" on 13047a51
 // (measured on Linux). A failed read of the peer or of the own
 // namespaces answers "unavailable" too (claustrum's own, not measured).
-func listenerAnswer(nc net.Conn) (string, *ownerRejection) {
+//
+// Last, a peer pid that is no -serve daemon for socket refuses with the kind
+// other_process, and the listener gets nothing (13047a51, measured on Linux with a
+// fake listener of the own uid). The test is the -serve and -socket test of the
+// eviction (runlock.RunsServeFor). Any program name passes, and so does a -socket
+// that names the same file. A peer whose command line cannot be read gets
+// other_process. These, and the place of this test, are claustrum's own, not measured.
+func listenerAnswer(nc net.Conn, socket string) (string, *ownerRejection) {
 	cred, err := listenerPeerCred(nc)
 	if err != nil {
 		return listenerAnswerUnavailable, nil
@@ -92,6 +102,9 @@ func listenerAnswer(nc net.Conn) (string, *ownerRejection) {
 	}
 	if theirs != own {
 		return "", &ownerRejection{kind: "other_namespace", detail: fmt.Sprintf("process %d listens in %s, not %s", pid, theirs, own)}
+	}
+	if !listenerServes(int(pid), socket) {
+		return "", &ownerRejection{kind: "other_process", detail: fmt.Sprintf("pid %d, the pid on record, is no daemon for this socket", pid)}
 	}
 	return listenerAnswerOn, nil
 }

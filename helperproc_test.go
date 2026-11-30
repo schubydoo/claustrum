@@ -201,6 +201,31 @@ func runHelper(mode string, args []string) int {
 			return 1
 		}
 		time.Sleep(time.Duration(secs) * time.Second)
+	case "serve-listener":
+		// A stand-in for a daemon under another program name: argv is
+		// "-serve -socket <sock>". It listens on <sock>, says ready, takes one
+		// connection, and prints what it read before EOF or 10 s.
+		if len(args) != 3 || args[0] != "-serve" || args[1] != "-socket" {
+			fmt.Fprintln(os.Stderr, "serve-listener: want -serve -socket <sock>")
+			return 2
+		}
+		ln, err := net.Listen("unix", args[2])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		defer ln.Close()
+		fmt.Print("ready\n")
+		_ = ln.(*net.UnixListener).SetDeadline(time.Now().Add(10 * time.Second))
+		c, err := ln.Accept()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+		b, _ := io.ReadAll(c)
+		_ = c.Close()
+		fmt.Printf("got:%s", b)
 	case "stall-quiet":
 		// A stand-in for an lsof that hangs: it ignores every argument, writes
 		// nothing, and outlives any bound a test would set. The argument-ignoring
