@@ -3,13 +3,13 @@
 package supervisor
 
 import (
-	"io"
 	"os"
 	"os/exec"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/schubydoo/claustrum/internal/childrec"
@@ -148,7 +148,7 @@ func TestReadExecChildError(t *testing.T) {
 		t.Fatal(err)
 	}
 	const msg = "fork/exec /x: exec format error"
-	_, _ = io.WriteString(w, msg)
+	_, _ = w.Write(execChildErrorBytes(syscall.ENOEXEC, msg))
 	_ = w.Close()
 	if got := ReadExecChildError(r); got == nil || got.Error() != msg {
 		t.Errorf("ReadExecChildError(bytes) = %v, want %q", got, msg)

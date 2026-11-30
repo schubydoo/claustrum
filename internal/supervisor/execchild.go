@@ -1,10 +1,12 @@
 package supervisor
 
 import (
+	"encoding/binary"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"github.com/schubydoo/claustrum/internal/sysproc"
 )
@@ -31,13 +33,46 @@ func DropMarkerEnv(env []string) []string {
 // caller must close its own write end first, or this blocks past EOF. Cross-platform
 // so spawn (in process.go) can call it unconditionally; off linux and darwin the trampoline
 // is a no-op that returns no pipe, so this is never reached there.
+//
+// The bytes are the errno of the failed exec in execErrnoLen bytes, then the error text
+// (execChildErrorBytes). The text is the whole Error() of the result. A shorter message
+// is all text, and so is one whose first byte is not 0: an errno is far below 2^24, so
+// that message comes from an older trampoline that wrote the text only (from the code).
 func ReadExecChildError(r *os.File) error {
 	defer r.Close()
 	b, _ := io.ReadAll(r)
-	if len(b) > 0 {
+	if len(b) == 0 {
+		return nil
+	}
+	if len(b) < execErrnoLen || b[0] != 0 {
 		return errors.New(string(b))
 	}
-	return nil
+	errno := syscall.Errno(binary.BigEndian.Uint32(b[:execErrnoLen]))
+	text := string(b[execErrnoLen:])
+	if errno == 0 {
+		return errors.New(text)
+	}
+	return &execChildError{text: text, errno: errno}
+}
+
+// execErrnoLen is the size of the errno at the start of the exec-error pipe bytes.
+const execErrnoLen = 4
+
+// execChildError is the exec error of a trampolined target. Its text is the text that
+// the trampoline wrote. It matches its own errno in errors.Is, and nothing else, so
+// the reason tests of ReasonForSpawnError see only that one errno. A wider match, for
+// example fs.ErrPermission for EPERM, would change a reason that no row settles.
+type execChildError struct {
+	text  string
+	errno syscall.Errno
+}
+
+func (e *execChildError) Error() string { return e.text }
+
+// Is reports whether target is the errno of e.
+func (e *execChildError) Is(target error) bool {
+	t, ok := target.(syscall.Errno)
+	return ok && t == e.errno
 }
 
 // ExecChildRunDir derives the run dir of the daemon from its socket path. The run dir
