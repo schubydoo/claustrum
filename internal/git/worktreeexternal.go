@@ -158,10 +158,10 @@ func folderHoldsRepoText(worktreeRoot, folder, baseRepo, verb string) string {
 // gets the text of repoFolderHoldsRepoRefusal, with the links of the level
 // followed. 87375cc7 and edb2ad3a refuse so in a create and a remove, through a linked
 // root too, and in a remove also with core.bare=true. They refuse so for a level that is
-// or holds a bare R.git, that holds a bare <P>/.bare with a `.git` file in <P>, or that
-// is the <P> of a bare <P>/.git (measured on Linux and macOS). A
-// create with core.bare=true, a level that holds the main checkout below a linked root,
-// a separate git directory, a bind mount and a case variant of the level,
+// or holds a bare R.git (measured on Linux and macOS). A create with core.bare=true, a
+// level that holds the main checkout below a linked root, a bare repository below a
+// linked root, a bare <P>/.bare and the <P> of a bare <P>/.git, with a baseRepo outside
+// the level, a separate git directory, a bind mount and a case variant of the level,
 // and "shadowDirOff":true are claustrum's own, not measured. So is the create of a level
 // that is the main checkout below a root through no link.
 func repoFolderInWorktreeRefusal(u gitUse, worktreeRoot, worktreePath, baseRepo string, listed []listedWorktree, verb string) string {

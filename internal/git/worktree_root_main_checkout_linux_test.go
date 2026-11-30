@@ -9,8 +9,8 @@ import (
 )
 
 // A bind mount of the main checkout, or of the folder that holds it, as the <directory>
-// level is refused too. This is claustrum's own, not measured. The mount needs a mount
-// namespace, for example `unshare -rm`.
+// level is refused too. This is claustrum's own, not measured. It runs only with
+// mount rights, for example under `unshare -rm`, and skips in CI.
 func TestWorktreeRootDirectoryBindMount(t *testing.T) {
 	requireWorktreeListZ(t)
 	for _, r := range []struct{ name, src, at, dir string }{

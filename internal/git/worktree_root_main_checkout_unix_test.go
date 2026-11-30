@@ -26,8 +26,9 @@ const (
 type mainRootRow struct {
 	name string
 	// layout is the repository: "" for a checkout at <P>/T, "flag" for that checkout
-	// with core.bare=true, "sep" for one with a separate git directory, and "<P>/.git",
-	// "<P>/.bare" (with a `.git` file in <P>) or "<P>/R.git" for a bare clone there.
+	// with core.bare=true, "sep" for one with a separate git directory, "linkgit" for
+	// one whose `.git` is a link to <B>/real/.git, and "<P>/.git", "<P>/.bare" (with a
+	// `.git` file in <P>) or "<P>/R.git" for a bare clone there.
 	layout string
 	// base is baseRepo, the linked worktree <P>/W when empty.
 	base, root string
@@ -64,6 +65,18 @@ func (r mainRootRow) run(t *testing.T) {
 	switch r.layout {
 	case "flag":
 		runGit(t, main, "config", "core.bare", "true")
+	case "linkgit":
+		gitDir = filepath.Join(f.B, "real", ".git")
+		if err := os.Mkdir(filepath.Dir(gitDir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		dropGroupWrite(t, filepath.Dir(gitDir))
+		if err := os.Rename(filepath.Join(main, ".git"), gitDir); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(gitDir, filepath.Join(main, ".git")); err != nil {
+			t.Fatal(err)
+		}
 	case "sep":
 		gitDir = filepath.Join(f.B, "sep")
 		runGit(t, main, "init", "-q", "--separate-git-dir="+gitDir, main)
@@ -198,6 +211,8 @@ func TestWorktreeRootMainCheckoutOfLinkedBase(t *testing.T) {
 			env: map[string]string{"GIT_COMMON_DIR": "<B>/T/.git"}},
 		{name: "main checkout below that variable", root: q, removeOnly: true,
 			env: map[string]string{"GIT_COMMON_DIR": "<B>/T/.git"}},
+		// git lists the folder behind the link as the main checkout.
+		{name: "linked .git", layout: "linkgit", root: "<B>/real/q", at: "<B>/real"},
 	} {
 		r.want = mainRootLeads
 		if r.at == "" {
@@ -230,14 +245,14 @@ func TestWorktreeRootDirectoryHoldsMain(t *testing.T) {
 		{name: "is the main checkout", root: "<P>", dir: "T", at: "<P>/T"},
 		{name: "is the main checkout, linked root", root: "<B>/tl/P", dir: "T", at: "<P>/T"},
 		{name: "holds the main checkout", base: "<B>/W", root: "<B>", dir: "P", at: "<P>"},
-		{name: "is the P of a bare P/.git", layout: "<P>/.git", base: "<B>/W", root: "<B>", dir: "P", at: "<P>"},
 		{name: "is a bare R.git", layout: "<P>/R.git", root: "<P>", dir: "R.git", at: "<P>/R.git"},
 		{name: "holds a bare R.git", layout: "<P>/R.git", base: "<B>/W", root: "<B>", dir: "P", at: "<P>"},
-		{name: "holds P/.bare", layout: "<P>/.bare", base: "<B>/W", root: "<B>", dir: "P", at: "<P>"},
 		// The create of the core.bare rows is claustrum's own, not measured.
 		{name: "is a core.bare main checkout", layout: "flag", root: "<P>", dir: "T", at: "<P>/T"},
 		{name: "holds a core.bare main checkout", layout: "flag", base: "<B>/W", root: "<B>", dir: "P", at: "<P>"},
 		// Claustrum's own, not measured.
+		{name: "is the P of a bare P/.git", layout: "<P>/.git", base: "<B>/W", root: "<B>", dir: "P", at: "<P>"},
+		{name: "holds P/.bare", layout: "<P>/.bare", base: "<B>/W", root: "<B>", dir: "P", at: "<P>"},
 		{name: "holds the main checkout, linked root", base: "<B>/W", root: "<B>/tl", dir: "P", at: "<P>"},
 		{name: "daemon GIT_COMMON_DIR of another repository", root: "<P>", dir: "T", at: "<P>/T", removeOnly: true,
 			env: map[string]string{"GIT_COMMON_DIR": "<B>/T/.git"}},
