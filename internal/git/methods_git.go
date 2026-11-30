@@ -1584,7 +1584,7 @@ func gitWorktreeCreateLocked(req *gitCall, p *gitParams, repo string, arrival ti
 		if msg := repoFolderHoldsRepoRefusal(p.WorktreeRoot, p.WorktreePath, p.BaseRepo, repo, "create", true); msg != "" {
 			return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: msg, ErrorCode: "unsafe_path"})
 		}
-		checkouts := newRepoCheckouts(repo, p.BaseRepo, topLevel, listed)
+		checkouts := newRepoCheckouts(req.use, repo, p.BaseRepo, topLevel, listed)
 		// A worktreeRoot is refused below a directory owned by a user other than you
 		// or uid 0. It is also refused below a directory writable by a shared group or
 		// by every user, without the sticky bit. The refusal comes after the 9 calls,
@@ -1629,7 +1629,7 @@ func gitWorktreeCreateLocked(req *gitCall, p *gitParams, repo string, arrival ti
 		if msg := worktreeRootShareRefusal(filepath.Dir(filepath.Clean(p.WorktreePath))); msg != "" {
 			return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: msg, ErrorCode: "unsafe_path"})
 		}
-		if msg := repoFolderInWorktreeRefusal(p.WorktreeRoot, p.WorktreePath, p.BaseRepo, listed, "create"); msg != "" {
+		if msg := repoFolderInWorktreeRefusal(req.use, p.WorktreeRoot, p.WorktreePath, p.BaseRepo, listed, "create"); msg != "" {
 			return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: msg, ErrorCode: "unsafe_path"})
 		}
 		if msg, code := externalDirLevelCheck(externalDir); msg != "" {
@@ -3353,10 +3353,10 @@ func gitWorktreeRemoveLocked(req *gitCall, p *gitParams, repo string) rpc.Respon
 		if msg := repoFolderHoldsRepoRefusal(p.WorktreeRoot, p.WorktreePath, p.BaseRepo, repo, "remove", true); msg != "" {
 			return refuse(msg)
 		}
-		if msg, _ := worktreeRootCheckoutRefusal(p.WorktreeRoot, newRepoCheckouts(repo, p.BaseRepo, topLevel, listed), "remove", false); msg != "" {
+		if msg, _ := worktreeRootCheckoutRefusal(p.WorktreeRoot, newRepoCheckouts(req.use, repo, p.BaseRepo, topLevel, listed), "remove", false); msg != "" {
 			return refuse(msg)
 		}
-		if msg := repoFolderInWorktreeRefusal(p.WorktreeRoot, p.WorktreePath, p.BaseRepo, listed, "remove"); msg != "" {
+		if msg := repoFolderInWorktreeRefusal(req.use, p.WorktreeRoot, p.WorktreePath, p.BaseRepo, listed, "remove"); msg != "" {
 			return refuse(msg)
 		}
 		if msg := worktreeRootMissingRefusal(p.WorktreeRoot); msg != "" {
