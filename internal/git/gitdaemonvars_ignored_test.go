@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // keepDaemonVars makes the git requests of one test keep the daemon's GIT_DIR
@@ -103,6 +104,10 @@ func ignoredVarsCalls(t *testing.T, set func(t *testing.T, gitDir, other string)
 // trusted, and withoutIgnoredCommonDir returns env.
 func TestIgnoredDaemonVarsMakeTheCallsOfNoVariable(t *testing.T) {
 	setCopyPinsWalkGitDir(t, true)
+	// A row took 12.4 s in a Windows test run, so its kept answer of the
+	// repository call ran out and one more call came. The test compares calls,
+	// not time.
+	setDuration(t, &probeKeep, time.Hour)
 	var plain [][]string
 	var plainReplies []string
 	t.Run("no variable", func(t *testing.T) { plain, plainReplies = ignoredVarsCalls(t, nil) })
