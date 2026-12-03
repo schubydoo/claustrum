@@ -277,6 +277,19 @@ jobs:
       # `go install` outside the module) and github-actions reads `uses:`.
       GOTESTSUM_VERSION: v1.13.0
     steps:
+      # The self-hosted macOS VM has only Apple git, older than the Homebrew git
+      # of GitHub's macOS image, and some git tests fail with it. It also has no
+      # gpg, which the Codecov step needs to check its uploader. This step
+      # installs both before the checkout and puts them on PATH before Apple
+      # git. If the install fails, the leg fails.
+      - name: Install Homebrew git and gpg (self-hosted Mac only)
+        if: ${{ runner.environment == 'self-hosted' && runner.os == 'macOS' }}
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          /opt/homebrew/bin/brew install --quiet git gnupg
+          echo /opt/homebrew/bin >> "$GITHUB_PATH"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -286,7 +299,7 @@ jobs:
           cache: true
       # If no git is on PATH, many git tests skip, and the leg can pass. The
       # self-hosted macOS VM does not come from GitHub's image, so this step fails
-      # the leg when git is missing.
+      # the leg when git is missing. Its output names the git that the tests use.
       - name: Show the git of the runner
         shell: bash
         run: git --version
@@ -378,21 +391,6 @@ jobs:
         # The default of go test is 10 minutes. Plain go test ends a run past it
         # with a panic and marks no test as failed (seen on a Linux host, not in CI).
         run: gotestsum --format standard-verbose --junitfile junit.xml -- -race -count=1 -timeout 12m ./...
-      # The Codecov step below needs gpg to check its uploader, and it exits 1
-      # without gpg, also with fail_ci_if_error false. GitHub's macOS image has
-      # gpg, and the self-hosted macOS VM does not. The condition is the one of
-      # that step, so a failed test run still uploads. If the install fails, the
-      # Codecov step fails without gpg, and its continue-on-error keeps that
-      # failure from failing the leg.
-      - name: Install gpg for the Codecov uploader (self-hosted Mac only)
-        if: ${{ !cancelled() && github.event.pull_request.user.login != 'claustrum-ci[bot]' && runner.environment == 'self-hosted' && runner.os == 'macOS' }}
-        continue-on-error: true
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: |
-          /opt/homebrew/bin/brew install --quiet gnupg
-          echo /opt/homebrew/bin >> "$GITHUB_PATH"
       # Upload from EVERY leg, tagged with its OS as a Codecov flag, so Test Analytics
       # (flaky/slow tests) breaks out per platform — which is the axis claustrum
       # actually varies on. The shards of one OS upload under the one flag of that OS,
@@ -406,11 +404,6 @@ jobs:
       # knope's release-bot PRs, where code never moves.
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && github.event.pull_request.user.login != 'claustrum-ci[bot]' }}
-        # fail_ci_if_error false does not cover the check of the action for gpg.
-        # On a self-hosted Mac gpg comes from the best-effort step above, so a
-        # missing gpg there must not fail the leg. The cost: there, any failure of
-        # this step leaves the leg green.
-        continue-on-error: ${{ runner.environment == 'self-hosted' && runner.os == 'macOS' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: junit.xml
