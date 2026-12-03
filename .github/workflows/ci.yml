@@ -378,6 +378,18 @@ jobs:
         # The default of go test is 10 minutes. Plain go test ends a run past it
         # with a panic and marks no test as failed (seen on a Linux host, not in CI).
         run: gotestsum --format standard-verbose --junitfile junit.xml -- -race -count=1 -timeout 12m ./...
+      # The Codecov step below needs gpg to check its uploader, and it exits 1
+      # without gpg, also with fail_ci_if_error false. GitHub's macOS image has
+      # gpg, and the self-hosted macOS VM does not. `!cancelled()` as in that step,
+      # so a failed test run still uploads.
+      - name: Install gpg for the Codecov uploader (self-hosted Mac only)
+        if: ${{ !cancelled() && runner.environment == 'self-hosted' && runner.os == 'macOS' }}
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          /opt/homebrew/bin/brew install --quiet gnupg
+          echo /opt/homebrew/bin >> "$GITHUB_PATH"
       # Upload from EVERY leg, tagged with its OS as a Codecov flag, so Test Analytics
       # (flaky/slow tests) breaks out per platform — which is the axis claustrum
       # actually varies on. The shards of one OS upload under the one flag of that OS,
