@@ -380,10 +380,12 @@ jobs:
         run: gotestsum --format standard-verbose --junitfile junit.xml -- -race -count=1 -timeout 12m ./...
       # The Codecov step below needs gpg to check its uploader, and it exits 1
       # without gpg, also with fail_ci_if_error false. GitHub's macOS image has
-      # gpg, and the self-hosted macOS VM does not. `!cancelled()` as in that step,
-      # so a failed test run still uploads.
+      # gpg, and the self-hosted macOS VM does not. The condition is the one of
+      # that step, so a failed test run still uploads. A failed install does not
+      # fail the leg, because the upload is not a gate.
       - name: Install gpg for the Codecov uploader (self-hosted Mac only)
-        if: ${{ !cancelled() && runner.environment == 'self-hosted' && runner.os == 'macOS' }}
+        if: ${{ !cancelled() && github.event.pull_request.user.login != 'claustrum-ci[bot]' && runner.environment == 'self-hosted' && runner.os == 'macOS' }}
+        continue-on-error: true
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
