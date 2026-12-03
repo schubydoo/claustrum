@@ -180,15 +180,14 @@ jobs:
     # The aggregator counts a skipped job as passed.
     if: ${{ !cancelled() && github.event_name != 'push' && github.event.pull_request.draft != true && needs.changes.outputs.go != 'false' }}
     name: test (${{ matrix.os }}${{ matrix.shard && format(', {0}', matrix.shard) || '' }})
-    # The macOS legs run on the self-hosted pool mmini-macos: a fresh macOS VM per
-    # job, two jobs at once, no LAN. Only the events in the list go there: push,
-    # the schedule and the manual start (nightly.yml calls this file, and that run
-    # has the event name of its caller), and a pull request whose head is in this
-    # repository. Any other event, a pull request from a fork among them, stays on
-    # macos-latest (the pool also refuses jobs from forks). matrix.os keeps
-    # macos-latest, because the job names (required checks), the artifact names
-    # and the time limit read it.
-    runs-on: ${{ (matrix.os == 'macos-latest' && (contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))) && 'mmini-macos' || matrix.os }}
+    # The macOS legs run on the self-hosted pool mmini-macos, a fresh macOS VM per
+    # job. Only the events in the list go there: the schedule and the manual
+    # start (nightly.yml calls this file, and that run has the event name of its
+    # caller), and a pull request whose head is in this repository. Any other
+    # event, a pull request from a fork among them, stays on macos-latest (the
+    # pool also refuses jobs from forks). matrix.os keeps macos-latest, because
+    # the job names, the artifact names and the time limit read it.
+    runs-on: ${{ (matrix.os == 'macos-latest' && (contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))) && 'mmini-macos' || matrix.os }}
     # On Windows the setup and the compile take up to about 3.3 minutes. A hung
     # test binary there reaches the 12 minute limit at about 15.3 minutes.
     # So the Windows legs get a job limit of 17 minutes, and the stack of the
@@ -285,7 +284,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      # If no git is on PATH, many git tests skip, and the leg still passes. The
+      # If no git is on PATH, many git tests skip, and the leg can pass. The
       # self-hosted macOS VM does not come from GitHub's image, so this step fails
       # the leg when git is missing.
       - name: Show the git of the runner
