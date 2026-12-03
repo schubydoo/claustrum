@@ -180,7 +180,14 @@ jobs:
     # The aggregator counts a skipped job as passed.
     if: ${{ !cancelled() && github.event_name != 'push' && github.event.pull_request.draft != true && needs.changes.outputs.go != 'false' }}
     name: test (${{ matrix.os }}${{ matrix.shard && format(', {0}', matrix.shard) || '' }})
-    runs-on: ${{ matrix.os }}
+    # The macOS legs run on the self-hosted pool mmini-macos, a fresh macOS VM per
+    # job. Only the events in the list go there: the schedule and the manual
+    # start (nightly.yml calls this file, and that run has the event name of its
+    # caller), and a pull request whose head is in this repository. Any other
+    # event, a pull request from a fork among them, stays on macos-latest (the
+    # pool also refuses jobs from forks). matrix.os keeps macos-latest, because
+    # the job names, the artifact names and the time limit read it.
+    runs-on: ${{ (matrix.os == 'macos-latest' && (contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))) && 'mmini-macos' || matrix.os }}
     # On Windows the setup and the compile take up to about 3.3 minutes. A hung
     # test binary there reaches the 12 minute limit at about 15.3 minutes.
     # So the Windows legs get a job limit of 17 minutes, and the stack of the
@@ -270,6 +277,19 @@ jobs:
       # `go install` outside the module) and github-actions reads `uses:`.
       GOTESTSUM_VERSION: v1.13.0
     steps:
+      # The self-hosted macOS VM has only Apple git, older than the Homebrew git
+      # of GitHub's macOS image, and some git tests fail with it. It also has no
+      # gpg, which the Codecov step needs to check its uploader. This step
+      # installs both before the checkout and puts them on PATH before Apple
+      # git. If the install fails, the leg fails.
+      - name: Install Homebrew git and gpg (self-hosted Mac only)
+        if: ${{ runner.environment == 'self-hosted' && runner.os == 'macOS' }}
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          /opt/homebrew/bin/brew install --quiet git gnupg
+          echo /opt/homebrew/bin >> "$GITHUB_PATH"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -277,6 +297,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      # If no git is on PATH, many git tests skip, and the leg can pass. The
+      # self-hosted macOS VM does not come from GitHub's image, so this step fails
+      # the leg when git is missing. Its output names the git that the tests use.
+      - name: Show the git of the runner
+        shell: bash
+        run: git --version
       # gotestsum wraps `go test -json` to emit JUnit XML, which is the only format
       # Codecov's Test Analytics ingests — Go has no native JUnit writer. It is a CI
       # TOOL, not a module dependency: `go install <pkg>@<version>` outside the module
