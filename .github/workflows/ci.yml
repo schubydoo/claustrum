@@ -285,6 +285,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      # If no git is on PATH, many git tests skip, and the leg still passes. The
+      # self-hosted macOS VM does not come from GitHub's image, so this step fails
+      # the leg when git is missing.
+      - name: Show the git of the runner
+        shell: bash
+        run: git --version
       # gotestsum wraps `go test -json` to emit JUnit XML, which is the only format
       # Codecov's Test Analytics ingests — Go has no native JUnit writer. It is a CI
       # TOOL, not a module dependency: `go install <pkg>@<version>` outside the module
@@ -301,13 +307,6 @@ jobs:
       # so $GITHUB_PATH under `shell: bash` is the portable form. Both comments are
       # right for their own job; this note exists so the difference does not read
       # as one of them being wrong.
-      #
-      # Many git tests skip when no git is on PATH. The self-hosted macOS VM does
-      # not come from GitHub's image, so the step before it fails the leg when git
-      # is missing, and the tests do not pass with fewer checks.
-      - name: Show the git of the runner
-        shell: bash
-        run: git --version
       - name: Install gotestsum
         shell: bash
         run: |
