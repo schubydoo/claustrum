@@ -180,7 +180,12 @@ jobs:
     # The aggregator counts a skipped job as passed.
     if: ${{ !cancelled() && github.event_name != 'push' && github.event.pull_request.draft != true && needs.changes.outputs.go != 'false' }}
     name: test (${{ matrix.os }}${{ matrix.shard && format(', {0}', matrix.shard) || '' }})
-    runs-on: ${{ matrix.os }}
+    # The macOS legs run on the self-hosted pool mmini-macos: a fresh macOS VM per
+    # job, two jobs at once, no LAN. A pull request from a fork stays on
+    # macos-latest, because that pool refuses jobs from forks. matrix.os keeps
+    # macos-latest, because the job names (required checks), the artifact names
+    # and the time limit read it.
+    runs-on: ${{ (matrix.os == 'macos-latest' && !github.event.pull_request.head.repo.fork) && 'mmini-macos' || matrix.os }}
     # On Windows the setup and the compile take up to about 3.3 minutes. A hung
     # test binary there reaches the 12 minute limit at about 15.3 minutes.
     # So the Windows legs get a job limit of 17 minutes, and the stack of the
@@ -293,6 +298,13 @@ jobs:
       # so $GITHUB_PATH under `shell: bash` is the portable form. Both comments are
       # right for their own job; this note exists so the difference does not read
       # as one of them being wrong.
+      #
+      # Many git tests skip when no git is on PATH. The self-hosted macOS VM does
+      # not come from GitHub's image, so the step before it fails the leg when git
+      # is missing, and the tests do not pass with fewer checks.
+      - name: Show the git of the runner
+        shell: bash
+        run: git --version
       - name: Install gotestsum
         shell: bash
         run: |

@@ -1,0 +1,5 @@
+# actionlint configuration. The test job of ci.yml runs its macOS legs on the
+# self-hosted pool with this label.
+self-hosted-runner:
+  labels:
+    - mmini-macos
