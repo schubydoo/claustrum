@@ -181,12 +181,14 @@ jobs:
     if: ${{ !cancelled() && github.event_name != 'push' && github.event.pull_request.draft != true && needs.changes.outputs.go != 'false' }}
     name: test (${{ matrix.os }}${{ matrix.shard && format(', {0}', matrix.shard) || '' }})
     # The macOS legs run on the self-hosted pool mmini-macos: a fresh macOS VM per
-    # job, two jobs at once, no LAN. A pull request goes there only when its head
-    # is in this repository, so a pull request from a fork stays on macos-latest
-    # (the pool also refuses jobs from forks). matrix.os keeps macos-latest,
-    # because the job names (required checks), the artifact names and the time
-    # limit read it.
-    runs-on: ${{ (matrix.os == 'macos-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 'mmini-macos' || matrix.os }}
+    # job, two jobs at once, no LAN. Only the events in the list go there: push,
+    # the schedule and the manual start (nightly.yml calls this file, and that run
+    # has the event name of its caller), and a pull request whose head is in this
+    # repository. Any other event, a pull request from a fork among them, stays on
+    # macos-latest (the pool also refuses jobs from forks). matrix.os keeps
+    # macos-latest, because the job names (required checks), the artifact names
+    # and the time limit read it.
+    runs-on: ${{ (matrix.os == 'macos-latest' && (contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))) && 'mmini-macos' || matrix.os }}
     # On Windows the setup and the compile take up to about 3.3 minutes. A hung
     # test binary there reaches the 12 minute limit at about 15.3 minutes.
     # So the Windows legs get a job limit of 17 minutes, and the stack of the
