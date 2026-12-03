@@ -187,7 +187,14 @@ jobs:
     # event, a pull request from a fork among them, stays on macos-latest (the
     # pool also refuses jobs from forks). matrix.os keeps macos-latest, because
     # the job names, the artifact names and the time limit read it.
-    runs-on: ${{ (matrix.os == 'macos-latest' && (contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))) && 'mmini-macos' || matrix.os }}
+    #
+    # Kill switch: if the Mac is down, its queued legs wait and the required
+    # checks stay pending. To send the macOS legs to macos-latest, set the
+    # repository variable MMINI_MACOS to false (Settings, Secrets and variables,
+    # Actions, Variables). Then cancel the stuck run and re-run its jobs. The
+    # test ignores case, so False also counts. To go back to the Mac, delete
+    # the variable.
+    runs-on: ${{ (matrix.os == 'macos-latest' && vars.MMINI_MACOS != 'false' && (contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))) && 'mmini-macos' || matrix.os }}
     # On Windows the setup and the compile take up to about 3.3 minutes. A hung
     # test binary there reaches the 12 minute limit at about 15.3 minutes.
     # So the Windows legs get a job limit of 17 minutes, and the stack of the
