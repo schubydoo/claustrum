@@ -385,7 +385,10 @@ func TestStagedCreateWithAnEmptyCommonDirInAnotherEntry(t *testing.T) {
 // "the new folder" there and ends with the worktreePath (4c111e86, measured on
 // Linux and Windows, stagedAddText). The name of the test is short, so that the
 // cut of 512 bytes comes after the staged path. A git with no such hint, and a
-// cut inside the staged path (claustrum's own), skip. Mutation: answer
+// cut inside the staged path (claustrum's own), skip. A reply that names
+// neither git-shadow/ nor the new folder skips too: git writes the lines "HEAD
+// path:" and "HEAD contents:" before its hint, and a long temp path, as on
+// macOS, can fill the 512 bytes before git-shadow/. Mutation: answer
 // worktreeGitText at the reply of the failed add.
 func TestStagedNewFolder(t *testing.T) {
 	f := newSeededShadowFixture(t)
@@ -398,6 +401,9 @@ func TestStagedNewFolder(t *testing.T) {
 	}
 	if strings.Contains(got, "git-shadow/") && !strings.Contains(got, "/"+stagedLeafFolder+"/w1 ") {
 		t.Skipf("the cut lands inside the staged path: %s", got)
+	}
+	if !strings.Contains(got, "git-shadow/") && !strings.Contains(got, "the new folder") {
+		t.Skipf("the reply names neither git-shadow/ nor the new folder: %s", got)
 	}
 	if !strings.Contains(got, "-b w1 the new folder") || !strings.HasSuffix(got, " (the new folder is `"+leaf+"`)") {
 		t.Errorf("the error = %s\nwant \"-b w1 the new folder\" and the end (the new folder is `%s`)", got, leaf)
