@@ -570,7 +570,15 @@ func stubDir2() bool {
 	if runtime.GOOS == "windows" {
 		return strings.EqualFold(filepath.Clean(wd), filepath.Clean(dir))
 	}
-	return wd == dir
+	if wd == dir {
+		return true
+	}
+	// On macOS t.TempDir() is under /var, a symlink to /private/var, and the
+	// working directory of the call names the resolved path. Compare both
+	// resolved paths, and keep the plain compare when either fails.
+	rw, errW := filepath.EvalSymlinks(wd)
+	rd, errD := filepath.EvalSymlinks(dir)
+	return errW == nil && errD == nil && rw == rd
 }
 
 // stubEnvEnd2 reports whether a call passes the second rule's narrowing by a
