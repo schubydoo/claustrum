@@ -20,12 +20,15 @@ import (
 // this daemon holds that folder from just before its start until the wait for
 // it ends. That is its exit, plus up to 2 s for most calls while its output
 // pipes stay open. The build of each git call makes a folder that went or that
-// a failed build left incomplete whole again (gitUse.renewCopy), before the
-// listing of that call. It never does so between a listing and the call after
-// it. On 87375cc7 that holds for a folder removed from the disk while the
-// record stays (measured on macOS, one run). A refusal is the error of that one
-// call. The request keeps no refusal, and its next call is built and runs as
-// any call.
+// a failed build left incomplete whole again (gitUse.renewCopy), and it reads
+// no config. No remake runs between a listing and its call. That rule is
+// claustrum's own. On 87375cc7 a folder removed from the disk while its record
+// stays is back after the next git call's start, and the request succeeds.
+// Examples are git.status cut after its 3rd listing and a create cut after its
+// 2nd. A cut right before a call that needs the repository fails that call
+// (measured on macOS, three runs). A gone record is claustrum's own, not
+// measured. A refusal is the error of that one call. The request keeps no
+// refusal, and its next call is built and runs as any call.
 
 // repoCopyGoneText is the refusal of a git child whose repository folder this
 // daemon no longer has a record of. 5fd08069 answers it (measured on Linux).
@@ -154,9 +157,9 @@ func runHeld(cmd *exec.Cmd, run func() error) error {
 
 // renewRepo makes the folder of the repository with the git directory gitDir
 // again in dir when the daemon has no record of it, or an incomplete one, or
-// when the folder is gone from the disk while the record stays. On 87375cc7 the
-// next build after such a loss makes the folder again (measured on macOS, one
-// run). read is the read of the config that the request accepted, so the
+// when the folder is gone from the disk while the record stays. On 87375cc7
+// such a folder is back after the next git call's start (measured on macOS,
+// three runs). read is the read of the config that the request accepted, so the
 // config is not read again. The limit test of the folders runs as in syncRepo.
 // A folder of the daemon that is no longer dir makes nothing: the start of the
 // child refuses then. A failure is kept in renewFailed until the next build of

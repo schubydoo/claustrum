@@ -9,8 +9,8 @@ import (
 )
 
 // The tests of a repository folder that goes from the disk while the daemon
-// keeps its record. A VM run cut the folder right after the k-th config
-// listing of one request (87375cc7, measured on macOS, one run).
+// keeps its record. VM runs cut the folder right after the k-th config
+// listing of one request (87375cc7, measured on macOS, three runs).
 
 // copyListing matches a config listing that names the copy, and not a read of
 // a config text on standard input.

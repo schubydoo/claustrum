@@ -1495,7 +1495,9 @@ func gitWorktreeCreateLocked(req *gitCall, p *gitParams, repo string, arrival ti
 	}
 	// The reference checks the target is a repo BEFORE attempting the worktree
 	// add, returning a clean not_a_repo error rather than leaking git's raw
-	// "fatal: not a git repository …" output as a worktree_add_failed.
+	// "fatal: not a git repository …" output as a worktree_add_failed. In the
+	// state shadow an exit 128 of that test in a baseRepo with its own `.git`
+	// folder answers unusableGitText instead (failedRepoTestGitDir).
 	//
 	// A baseRepo with no work tree gets that answer too, also when the call
 	// prints `true` (gitUse.noWorkTree).

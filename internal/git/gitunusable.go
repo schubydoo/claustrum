@@ -52,17 +52,18 @@ func notARepoResult(id interface{}, repo string) rpc.Response {
 }
 
 // failedRepoTestGitDir is the `.git` folder of repo when err, the error of the
-// `rev-parse --is-inside-work-tree` call of a create, is an exit of git. It is ""
-// otherwise. The caller uses it only where the calls name the settings copy. In
-// that state 87375cc7 answers unusableGitText for `<baseRepo>/.git` when that call
-// exits 128 in a repository with a good `.git` folder (measured on macOS, two
-// runs). A bare repository has no such folder and keeps not_a_repo (measured). A
-// `.git` file or link, and a baseRepo below the top folder, keep not_a_repo
-// (claustrum's own, not measured). With no copy the measured answers of the
-// member, of another account and of the daemon variables stay.
+// `rev-parse --is-inside-work-tree` call of a create, is an exit 128 of git. It
+// is "" otherwise. The caller uses it only where the calls name the settings
+// copy. In that state 87375cc7 answers unusableGitText for `<baseRepo>/.git` when
+// that call exits 128 in a repository with a good `.git` folder (measured on
+// macOS, two runs). A bare repository answers not_a_repo (87375cc7, measured on
+// macOS). Another exit, a signal, a `.git` file or link, and a baseRepo below
+// the top folder keep not_a_repo. So do the member, no copy and kept daemon
+// variables. Linux and Windows follow the same rule. All of that is claustrum's
+// own, not measured.
 func failedRepoTestGitDir(repo string, err error) string {
 	var exit *exec.ExitError
-	if !errors.As(err, &exit) {
+	if !errors.As(err, &exit) || exit.ExitCode() != 128 {
 		return ""
 	}
 	g := filepath.Join(repo, ".git")
