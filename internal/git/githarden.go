@@ -418,7 +418,8 @@ func hardenedGitCmd(ctx context.Context, u gitUse, dir string, heavy bool, pre *
 	// The listing before the call was its build, so a folder of the copy that
 	// went since then is not made again here: the start refuses (holdRepoCopy).
 	// On 5fd08069 no folder of a request with a normal reply went between a
-	// listing and the call after it (measured on Linux).
+	// listing and the call after it (measured on Linux). On 87375cc7 a folder
+	// removed from the disk there fails that call (measured on macOS).
 	u.noRenew = true
 	cmd.Env = u.hardenedGitEnv(heavy, u.pin(dir), hooks)
 	return cmd

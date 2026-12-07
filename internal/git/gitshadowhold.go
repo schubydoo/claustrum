@@ -2,6 +2,8 @@ package git
 
 import (
 	"errors"
+	"io/fs"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -17,9 +19,11 @@ import (
 // is from the code: a child whose GIT_COMMON_DIR names a repository folder of
 // this daemon holds that folder from just before its start until the wait for
 // it ends. That is its exit, plus up to 2 s for most calls while its output
-// pipes stay open. The build of a git call makes a folder that went or that a
-// failed build left incomplete whole again (gitUse.renewCopy), except for a
-// call right after its own config listing. A refusal is the error of that one
+// pipes stay open. The build of each git call makes a folder that went or that
+// a failed build left incomplete whole again (gitUse.renewCopy), before the
+// listing of that call. It never does so between a listing and the call after
+// it. On 87375cc7 that holds for a folder removed from the disk while the
+// record stays (measured on macOS, one run). A refusal is the error of that one
 // call. The request keeps no refusal, and its next call is built and runs as
 // any call.
 
@@ -149,18 +153,22 @@ func runHeld(cmd *exec.Cmd, run func() error) error {
 }
 
 // renewRepo makes the folder of the repository with the git directory gitDir
-// again in dir when the daemon has no record of it, or an incomplete one.
-// read is the read of the config that the request accepted, so the config is
-// not read again. The limit test of the folders runs as in syncRepo. A folder
-// of the daemon that is no longer dir makes nothing: the start of the child
-// refuses then. A failure is kept in renewFailed until the next build of the
-// folder, so the start of the child answers it (holdRepo).
+// again in dir when the daemon has no record of it, or an incomplete one, or
+// when the folder is gone from the disk while the record stays. On 87375cc7 the
+// next build after such a loss makes the folder again (measured on macOS, one
+// run). read is the read of the config that the request accepted, so the
+// config is not read again. The limit test of the folders runs as in syncRepo.
+// A folder of the daemon that is no longer dir makes nothing: the start of the
+// child refuses then. A failure is kept in renewFailed until the next build of
+// the folder, so the start of the child answers it (holdRepo).
 func (h *ShadowHost) renewRepo(dir, gitDir string, read *repoVerdict) error {
 	h.repoMu.Lock()
 	defer h.repoMu.Unlock()
 	name := shadowRepoName(gitDir)
 	if st := h.repos[name]; st != nil && !st.incomplete {
-		return nil
+		if _, err := os.Lstat(filepath.Join(dir, name)); !errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 	}
 	h.mu.Lock()
 	ours := !h.closed && h.dir == dir
