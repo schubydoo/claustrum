@@ -89,7 +89,10 @@ func TestCreateRepoTestExitInABareRepositoryKeepsNotARepo(t *testing.T) {
 	}
 	failRepoTest(t)
 	leaf := filepath.Join(t.TempDir(), "w1")
-	raw, _ := f.call(t, "git.worktree_create", map[string]any{"baseRepo": bare, "branchName": "w1", "worktreePath": leaf})
+	raw, calls := f.call(t, "git.worktree_create", map[string]any{"baseRepo": bare, "branchName": "w1", "worktreePath": leaf})
+	if !slices.ContainsFunc(calls, func(c envCall) bool { return argvHas(c.argv, "rev-parse", "--is-inside-work-tree") }) {
+		t.Fatalf("no repository test ran: %s", raw)
+	}
 	want := `{"jsonrpc":"2.0","id":1,"result":{"success":false,"error":"not a git repository","errorCode":"not_a_repo"}}`
 	if raw != want {
 		t.Errorf("git.worktree_create = %s\nwant %s", raw, want)
