@@ -1503,15 +1503,18 @@ func gitWorktreeCreateLocked(req *gitCall, p *gitParams, repo string, arrival ti
 	// A repository test that its time limit stopped answers the stop text as it
 	// is, and nothing is made (measured on Linux).
 	inRepo := false
+	var repoTestErr error
 	if !c.noRepo {
-		var err error
-		if inRepo, err = isRepo(req.use, repo, c.listing); copyGone(err) {
-			return copyGoneResult(req, err)
+		if inRepo, repoTestErr = isRepo(req.use, repo, c.listing); copyGone(repoTestErr) {
+			return copyGoneResult(req, repoTestErr)
 		}
 	}
 	if !inRepo || req.use.noWorkTree(repo) {
 		if err := req.stop.halted(); err != nil {
 			return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: err.Error(), ErrorCode: "worktree_add_failed"})
+		}
+		if g := failedRepoTestGitDir(repo, repoTestErr); g != "" {
+			return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: fmt.Sprintf(unusableGitText, g), ErrorCode: "worktree_add_failed"})
 		}
 		return notARepoResult(req.ID, repo)
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	"github.com/schubydoo/claustrum/internal/rpc"
@@ -48,6 +49,25 @@ func notARepoResult(id interface{}, repo string) rpc.Response {
 		return rpc.OKResult(id, rpc.WorktreeReply{Success: false, Error: fmt.Sprintf(text, g), ErrorCode: "worktree_add_failed"})
 	}
 	return rpc.OKResult(id, rpc.WorktreeReply{Success: false, Error: "not a git repository", ErrorCode: "not_a_repo"})
+}
+
+// failedRepoTestGitDir is the `.git` folder of repo when err, the error of the
+// `rev-parse --is-inside-work-tree` call of a create, is an exit of git. It is ""
+// otherwise. 87375cc7 answers unusableGitText for `<baseRepo>/.git` when that call
+// exits 128 in a repository with a good `.git` folder (measured on macOS, two
+// runs). A bare repository has no such folder and keeps not_a_repo (measured). A
+// `.git` file or link, and a baseRepo below the top folder, keep not_a_repo
+// (claustrum's own, not measured).
+func failedRepoTestGitDir(repo string, err error) string {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return ""
+	}
+	g := filepath.Join(repo, ".git")
+	if fi, err := lstatPath(g); err != nil || !fi.IsDir() {
+		return ""
+	}
+	return g
 }
 
 // shareGitDir is the `.git` folder of repo or of the nearest folder above it,
