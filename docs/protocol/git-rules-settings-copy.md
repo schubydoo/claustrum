@@ -236,9 +236,10 @@ A folder goes between git calls, never during one naming it. On `87375cc7` one
 removed from the disk, record kept, is back after the next call's start. A cut right
 before a call that needs the repository fails it (macOS, three runs). Claustrum's own:
 each build remakes a gone folder. No remake runs between a listing and its call. A gone
-record, or a daemon folder shut down or replaced, fails that call alone with this text
-(claustrum's own). A listing puts `listing the configuration in force: ` before it
-(Linux and Windows):
+record is not measured. A failed remake gets the `cannot write its copy` text, or the
+128 text when all 128 folders are held (from the code). A gone record, or a daemon
+folder shut down or replaced, fails that call alone with this text (from the code). A
+listing puts `listing the configuration in force: ` before it (Linux and Windows):
 
 `Claude could not prepare its own files on the remote machine: its copy of this repository's settings was cleared away before git started; try again`
 
