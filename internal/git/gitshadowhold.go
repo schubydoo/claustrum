@@ -156,10 +156,9 @@ func runHeld(cmd *exec.Cmd, run func() error) error {
 
 // renewRepo makes the folder of the repository with the git directory gitDir
 // again in dir when the daemon has no record of it, or an incomplete one, or
-// when the folder is gone from the disk while the record stays. On 87375cc7 a
-// folder removed from the disk is there again at the end of a request that
-// succeeds (measured on macOS, three runs). read is the read of the config that the request accepted, so the
-// config is not read again. The limit test of the folders runs as in syncRepo.
+// when the folder is gone from the disk while the record stays. read is the
+// read of the config that the request accepted, so the config is not read
+// again. The limit test of the folders runs as in syncRepo.
 // A folder of the daemon that is no longer dir makes nothing: the start of the
 // child refuses then. A failure is kept in renewFailed until the next build of
 // the folder, so the start of the child answers it (holdRepo).

@@ -58,7 +58,7 @@ func notARepoResult(id interface{}, repo string) rpc.Response {
 // that call exits 128 in a repository with a good `.git` folder (measured on
 // macOS, two runs). A bare repository answers not_a_repo (87375cc7, measured on
 // macOS). Every other case answers as notARepoResult. Another exit or a signal
-// there is claustrum's own, not measured.
+// there, and Linux and Windows, are claustrum's own, not measured.
 func failedRepoTestGitDir(repo string, err error) string {
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 128 {
