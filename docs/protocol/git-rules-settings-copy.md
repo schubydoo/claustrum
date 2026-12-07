@@ -232,11 +232,9 @@ request gets this text and nothing goes:
 
 `Claude could not prepare its own files on the remote machine: git is running in 128 repositories at once; try again`
 
-A folder goes between git calls, never during one naming it. The build of each git
-call makes a folder that went again, before the listing of that call, with no new
-config read. It never does so between a listing and the call after it. On
-`87375cc7` this holds for a folder removed from the disk while the daemon kept its
-record (measured on macOS, one run). A failed remake gets the `cannot write its
+A folder goes between git calls, never during one naming it. Each call's build remakes
+a gone folder before its listing, reading no config. None follows a
+listing before its call (`87375cc7`, macOS, one run). A failed remake gets the `cannot write its
 copy` text, or the 128 text when all 128 folders are held, and a call whose folder went and is not made
 again, or whose daemon shut down or replaced it, fails alone (from the code). It gets
 this text, and a listing puts `listing the configuration in force: ` before it (Linux
