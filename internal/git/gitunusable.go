@@ -57,10 +57,8 @@ func notARepoResult(id interface{}, repo string) rpc.Response {
 // copy. In that state 87375cc7 answers unusableGitText for `<baseRepo>/.git` when
 // that call exits 128 in a repository with a good `.git` folder (measured on
 // macOS, two runs). A bare repository answers not_a_repo (87375cc7, measured on
-// macOS). Another exit, a signal, a `.git` file or link, and a baseRepo below
-// the top folder keep not_a_repo. So do the member, no copy and kept daemon
-// variables. Linux and Windows follow the same rule. All of that is claustrum's
-// own, not measured.
+// macOS). Every other case answers as notARepoResult. Another exit or a signal
+// there is claustrum's own, not measured.
 func failedRepoTestGitDir(repo string, err error) string {
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 128 {
