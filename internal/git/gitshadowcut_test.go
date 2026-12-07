@@ -67,8 +67,9 @@ func afterNthListing(calls []envCall, n int) []string {
 
 // git.status with the folder cut right after its third listing. The call
 // after the cut is the `hash-object` of the empty tree, whose failure changes
-// no answer. The build of the next call makes the folder whole again, and the
-// reply is normal (87375cc7, measured on macOS). Mutation: return nil in
+// no answer. The reply is normal, and the folder is there again at the end
+// (87375cc7, measured on macOS). The build of a later call makes it whole
+// again (claustrum's own). Mutation: return nil in
 // renewRepo for a complete record with no folder on the disk (exit status 128).
 func TestCopyCutStatusAfterThirdListing(t *testing.T) {
 	f := newShadowFixture(t)
@@ -93,8 +94,9 @@ func TestCopyCutStatusAfterThirdListing(t *testing.T) {
 
 // git.worktree_create with the folder cut right after its second listing. The
 // call after the cut is `rev-parse --abbrev-ref HEAD`, whose failure the create
-// does not answer. The build of the next call makes the folder whole again, and
-// the create succeeds (87375cc7, measured on macOS). Mutation: as in
+// does not answer. The create succeeds, and the folder is there again at the
+// end (87375cc7, measured on macOS). The build of a later call makes it whole
+// again (claustrum's own). Mutation: as in
 // TestCopyCutStatusAfterThirdListing (the create answers "cannot locate").
 func TestCopyCutCreateAfterSecondListing(t *testing.T) {
 	f := newShadowFixture(t)
@@ -120,7 +122,7 @@ func TestCopyCutCreateAfterSecondListing(t *testing.T) {
 
 // A cut right before a call that needs the repository and runs on the env of
 // its listing fails that call, as on 87375cc7 (measured on macOS). The call
-// after a listing gets no remake. Mutation: drop `u.noRenew = true` in
+// after a listing gets no remake (claustrum's own). Mutation: drop `u.noRenew = true` in
 // hardenedGitCmd (each request succeeds).
 func TestCopyCutBeforeACallThatNeedsTheRepository(t *testing.T) {
 	cannotLocate := `{"jsonrpc":"2.0","id":1,"result":{"success":false,"error":"git worktree add failed: cannot locate the repository's git directory: exit status 128","errorCode":"worktree_add_failed"}}`
