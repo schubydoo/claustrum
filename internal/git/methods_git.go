@@ -1513,7 +1513,7 @@ func gitWorktreeCreateLocked(req *gitCall, p *gitParams, repo string, arrival ti
 		if err := req.stop.halted(); err != nil {
 			return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: err.Error(), ErrorCode: "worktree_add_failed"})
 		}
-		if g := failedRepoTestGitDir(repo, repoTestErr); g != "" {
+		if g := failedRepoTestGitDir(repo, repoTestErr); g != "" && req.use.shadow() {
 			return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: fmt.Sprintf(unusableGitText, g), ErrorCode: "worktree_add_failed"})
 		}
 		return notARepoResult(req.ID, repo)
