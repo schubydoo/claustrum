@@ -1495,7 +1495,9 @@ func gitWorktreeCreateLocked(req *gitCall, p *gitParams, repo string, arrival ti
 	}
 	// The reference checks the target is a repo BEFORE attempting the worktree
 	// add, returning a clean not_a_repo error rather than leaking git's raw
-	// "fatal: not a git repository …" output as a worktree_add_failed.
+	// "fatal: not a git repository …" output as a worktree_add_failed. In the
+	// state shadow an exit 128 of that test in a baseRepo with its own `.git`
+	// folder answers unusableGitText instead (failedRepoTestGitDir).
 	//
 	// A baseRepo with no work tree gets that answer too, also when the call
 	// prints `true` (gitUse.noWorkTree).
@@ -1503,15 +1505,18 @@ func gitWorktreeCreateLocked(req *gitCall, p *gitParams, repo string, arrival ti
 	// A repository test that its time limit stopped answers the stop text as it
 	// is, and nothing is made (measured on Linux).
 	inRepo := false
+	var repoTestErr error
 	if !c.noRepo {
-		var err error
-		if inRepo, err = isRepo(req.use, repo, c.listing); copyGone(err) {
-			return copyGoneResult(req, err)
+		if inRepo, repoTestErr = isRepo(req.use, repo, c.listing); copyGone(repoTestErr) {
+			return copyGoneResult(req, repoTestErr)
 		}
 	}
 	if !inRepo || req.use.noWorkTree(repo) {
 		if err := req.stop.halted(); err != nil {
 			return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: err.Error(), ErrorCode: "worktree_add_failed"})
+		}
+		if g := failedRepoTestGitDir(repo, repoTestErr); g != "" && req.use.shadow() {
+			return rpc.OKResult(req.ID, rpc.WorktreeReply{Success: false, Error: fmt.Sprintf(unusableGitText, g), ErrorCode: "worktree_add_failed"})
 		}
 		return notARepoResult(req.ID, repo)
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	"github.com/schubydoo/claustrum/internal/rpc"
@@ -48,6 +49,26 @@ func notARepoResult(id interface{}, repo string) rpc.Response {
 		return rpc.OKResult(id, rpc.WorktreeReply{Success: false, Error: fmt.Sprintf(text, g), ErrorCode: "worktree_add_failed"})
 	}
 	return rpc.OKResult(id, rpc.WorktreeReply{Success: false, Error: "not a git repository", ErrorCode: "not_a_repo"})
+}
+
+// failedRepoTestGitDir is the `.git` folder of repo when err, the error of the
+// `rev-parse --is-inside-work-tree` call of a create, is an exit 128 of git. It
+// is "" otherwise. The caller uses it only where the calls name the settings
+// copy. In that state 87375cc7 answers unusableGitText for `<baseRepo>/.git` when
+// that call exits 128 in a repository with a good `.git` folder (measured on
+// macOS, two runs). A bare repository answers not_a_repo (87375cc7, measured on
+// macOS). Every other case answers as notARepoResult. Another exit or a signal
+// there, and Linux and Windows, are claustrum's own, not measured.
+func failedRepoTestGitDir(repo string, err error) string {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 128 {
+		return ""
+	}
+	g := filepath.Join(repo, ".git")
+	if fi, err := lstatPath(g); err != nil || !fi.IsDir() {
+		return ""
+	}
+	return g
 }
 
 // shareGitDir is the `.git` folder of repo or of the nearest folder above it,

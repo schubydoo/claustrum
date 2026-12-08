@@ -232,13 +232,14 @@ request gets this text and nothing goes:
 
 `Claude could not prepare its own files on the remote machine: git is running in 128 repositories at once; try again`
 
-A folder goes between git calls, never during one naming it. The next call
-makes it again with no new config read, except a call right after its own config
-listing (claustrum's own, not measured). A failed remake gets the `cannot write its
-copy` text, or the 128 text when all 128 folders are held, and a call whose folder went and is not made
-again, or whose daemon shut down or replaced it, fails alone (from the code). It gets
-this text, and a listing puts `listing the configuration in force: ` before it (Linux
-and Windows):
+A folder goes between git calls, never during one naming it. On `87375cc7` one
+removed from the disk right after a listing is there again at the end of a request
+that succeeds. The next call fails when it needs the repository (macOS, three runs).
+Claustrum's own: each build remakes a gone folder with no new config read. No remake
+runs between a listing and its call. A failed remake gets the `cannot write its copy`
+text, or the 128 text when all 128 folders are held (from the code). A call whose
+record went and is not made again, or whose daemon shut down or replaced its folder,
+fails alone with this text (from the code). A listing puts `listing the configuration in force: ` before it (Linux and Windows):
 
 `Claude could not prepare its own files on the remote machine: its copy of this repository's settings was cleared away before git started; try again`
 
