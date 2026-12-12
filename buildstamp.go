@@ -17,6 +17,6 @@ package main
 // than the previous release's. Empty means "no stamp", never a guess: that is
 // the state until the first release prepared after this file landed.
 const (
-	releaseVersion = "1.23.1"
-	releaseTime    = "2026-11-30T08:18:56Z"
+	releaseVersion = "1.23.2"
+	releaseTime    = "2026-12-12T18:04:03Z"
 )

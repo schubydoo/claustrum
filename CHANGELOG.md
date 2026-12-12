@@ -4,6 +4,15 @@ All notable changes to claustrum are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 1.23.2 (2026-12-12)
+
+[Compare with 1.23.1](https://github.com/schubydoo/claustrum/compare/v1.23.1...v1.23.2)
+
+### Fixes
+
+- In shadow mode git.worktree_create now answers the unusable `.git` text, not not_a_repo, when its repository test exits 128 in a baseRepo with its own `.git` folder, as 87375cc7 does on macOS. ([#1447](https://github.com/schubydoo/claustrum/pull/1447))
+- In shadow mode a settings copy folder removed from the disk right after a listing is there again at the end of a request that succeeds, as on 87375cc7 (macOS). Claustrum's own: the build of a later git call makes a gone folder again, with no remake between a listing and its call. ([#1447](https://github.com/schubydoo/claustrum/pull/1447))
+
 ## 1.23.1 (2026-11-30)
 
 [Compare with 1.23.0](https://github.com/schubydoo/claustrum/compare/v1.23.0...v1.23.1)
